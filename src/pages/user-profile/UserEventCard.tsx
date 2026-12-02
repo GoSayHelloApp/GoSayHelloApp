@@ -14,6 +14,7 @@ import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
 import OpenAppHome from "../../components/OpenAppHome";
 import ConfirmationModal from "../../components/confirmationModal";
+import { copyEventLink } from "../../services/events/eventLinkApi";
 
 interface Event {
   id: number;
@@ -57,8 +58,8 @@ const UserEventCard: React.FC<UserEventCardProps> = ({
 
   const handleShareClick = (e: any) => {
     e.stopPropagation(); // Prevent the click event from bubbling up to the parent Box
-    const eventLink = `https://events.gosayhello.app/events/${event.id}`;
-    navigator.clipboard.writeText(eventLink).then(() => {
+    // Custom link (thc27.gosayhello.app) when the organizer set one.
+    copyEventLink(event.id).then(() => {
       setSnackbarOpen(true);
       setTimeout(() => setSnackbarOpen(false), 2000);
     });

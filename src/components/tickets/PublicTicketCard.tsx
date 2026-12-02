@@ -33,9 +33,11 @@ interface Props {
   ticket: PublicTicket;
   timeZone: string;
   onBuy: (ticket: PublicTicket, quantity: number) => void;
+  /** Organizer turned on "Hide ticket count": no "N of M left" and no sold bar (Sold out still shows). */
+  hideCounts?: boolean;
 }
 
-export default function PublicTicketCard({ ticket, timeZone, onBuy }: Props) {
+export default function PublicTicketCard({ ticket, timeZone, onBuy, hideCounts = false }: Props) {
   const price = ticket.price ?? 0;
   const quantity = ticket.quantity ?? 0;
   const sold = ticket.sold ?? 0;
@@ -169,8 +171,10 @@ export default function PublicTicketCard({ ticket, timeZone, onBuy }: Props) {
           </Tooltip>
         ) : null}
 
-        {/* availability */}
+        {/* availability (hidden when the organizer hides the ticket count; "Sold out" still shows) */}
+        {hideCounts && state !== "sold_out" && state !== "coming_soon" ? null : (
         <Box sx={{ mt: 1.75 }}>
+          {hideCounts ? null : (
           <Box sx={{ height: 6, borderRadius: 999, background: withAlpha(IOS.ink, 0.07), overflow: "hidden" }}>
             <Box
               sx={{
@@ -185,19 +189,23 @@ export default function PublicTicketCard({ ticket, timeZone, onBuy }: Props) {
               }}
             />
           </Box>
-          <Box sx={{ mt: 0.75, display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: FONT, fontSize: 12 }}>
-            <Box component="span" sx={{ color: low ? IOS.red : IOS.green, fontWeight: 700 }}>
+          )}
+          <Box sx={{ mt: hideCounts ? 0 : 0.75, display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: FONT, fontSize: 12 }}>
+            <Box component="span" sx={{ color: state === "sold_out" || low ? IOS.red : IOS.green, fontWeight: 700 }}>
               {state === "sold_out"
                 ? "Sold out"
-                : low
-                  ? `Only ${remaining} left`
-                  : `${remaining} of ${quantity} left`}
+                : hideCounts
+                  ? ""
+                  : low
+                    ? `Only ${remaining} left`
+                    : `${remaining} of ${quantity} left`}
             </Box>
             {state === "coming_soon" ? (
               <Box sx={{ color: IOS.orange, fontWeight: 700 }}>Coming soon</Box>
             ) : null}
           </Box>
         </Box>
+        )}
       </Box>
 
       {/* ── Stub + action — fills remaining height; button pins to bottom ── */}

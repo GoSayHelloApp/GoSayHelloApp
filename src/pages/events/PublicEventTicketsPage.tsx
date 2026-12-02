@@ -26,6 +26,7 @@ import {
   isIOSDevice,
 } from "../../utils/ticketDownload";
 import { trackEventTraffic } from "../../services/events/eventTrafficApi";
+import { useEventLinkSettings } from "../../services/events/eventLinkApi";
 import { isInAppBrowser, openGoSayHelloApp, safariUrl } from "../../utils/openApp";
 
 const accent = tokens.color.brandOrange;
@@ -34,6 +35,8 @@ export default function PublicEventTicketsPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const { event, tickets, isLoading, error } = usePublicEventTickets(eventId);
+  // Organizer's "Hide ticket count" (set in the app): guests don't see how many tickets there are or are left.
+  const hideCounts = useEventLinkSettings(eventId)?.hide_ticket_count === true;
 
   // Always start at the top when entering / switching events — React Router
   // doesn't auto-scroll, so without this the new page inherits the previous
@@ -536,6 +539,7 @@ export default function PublicEventTicketsPage() {
                 ticket={t}
                 timeZone={timeZone}
                 onBuy={handleBuy}
+                hideCounts={hideCounts}
               />
             ))}
           </Box>

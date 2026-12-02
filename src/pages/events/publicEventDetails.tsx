@@ -31,6 +31,7 @@ import {
 import { Wayfinding } from "./invitation/Wayfinding";
 import EventGalleriesSection from "./invitation/gallery/EventGalleriesSection";
 import { openGoSayHelloApp } from "../../utils/openApp";
+import { eventShareUrlFrom, useEventLinkSettings } from "../../services/events/eventLinkApi";
 
 const PublicEventDetails = () => {
   const { eventId } = useParams<{ eventId: string }>();
@@ -45,8 +46,10 @@ const PublicEventDetails = () => {
   };
 
   // Share the event — same behavior as the listing screen (native share sheet, else copy).
+  const linkSettings = useEventLinkSettings(eventId);
   const handleShareEvent = async () => {
-    const url = `https://events.gosayhello.app/events/${eventId}`;
+    // Custom link (thc27.gosayhello.app) when the organizer set one (loaded with the page).
+    const url = eventShareUrlFrom(eventId ?? "", linkSettings);
     const name = eventDetails?.venue_name || "this event";
     if (typeof navigator !== "undefined" && navigator.share) {
       try {

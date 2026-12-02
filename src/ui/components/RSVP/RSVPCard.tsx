@@ -14,6 +14,7 @@ import { Icon } from "@iconify/react";
 import { Link, useNavigate } from "react-router-dom";
 import OpenApp from "../../../components/events/OpenApp";
 import RSVPButton from "./RSVPButton";
+import { copyEventLink } from "../../../services/events/eventLinkApi";
 
 function RSVPCard({
   eventDetails,
@@ -62,8 +63,8 @@ function RSVPCard({
 
   const handleShareClick = (e: any) => {
     e.stopPropagation();
-    const eventLink = `https://events.gosayhello.app/events/${id}`;
-    navigator.clipboard.writeText(eventLink).then(() => {
+    // Custom link (thc27.gosayhello.app) when the organizer set one.
+    copyEventLink(id).then(() => {
       setSnackbarOpen(true);
       setTimeout(() => setSnackbarOpen(false), 2000);
     });

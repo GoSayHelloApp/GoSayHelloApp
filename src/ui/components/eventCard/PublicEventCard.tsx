@@ -15,6 +15,7 @@ import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
 import { PUBLIC_BRAND, publicEventCardSx } from "./publicEventCardStyles";
 import type { Event, EventInterestedUser } from "../../../models/responseModels/events";
+import { copyEventLink } from "../../../services/events/eventLinkApi";
 
 export interface PublicEventCardProps {
   event: Event;
@@ -49,8 +50,8 @@ const PublicEventCard: React.FC<PublicEventCardProps> = ({ event, date, time, gr
 
   const handleShareClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const eventLink = `https://events.gosayhello.app/events/${event.id}`;
-    navigator.clipboard.writeText(eventLink).then(() => {
+    // Custom link (thc27.gosayhello.app) when the organizer set one.
+    copyEventLink(event.id).then(() => {
       setSnackbarOpen(true);
       setTimeout(() => setSnackbarOpen(false), 2000);
     });

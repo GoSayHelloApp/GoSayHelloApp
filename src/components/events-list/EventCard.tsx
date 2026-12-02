@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar, AvatarGroup, Box } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +10,7 @@ import {
 import type { NearbyEvent } from "../../models/responseModels/nearbyEvents";
 import { formatEventCardDateTime } from "../../utils/dateTimeFormatter";
 import OpenApp from "../events/OpenApp";
+import { eventShareUrlFrom, prefetchEventLink } from "../../services/events/eventLinkApi";
 
 function parseDate(d?: string) {
   if (!d) return null;
@@ -26,6 +27,7 @@ export function EventCard({ event }: EventCardProps) {
   const accent = useColorExtraction(event.image);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [showMixer, setShowMixer] = useState(false);
+  useEffect(() => prefetchEventLink(event.id), [event.id]);
 
   const isPast =
     parseDate(event.end_date)?.getTime() ?? Number.POSITIVE_INFINITY;
@@ -52,7 +54,8 @@ export function EventCard({ event }: EventCardProps) {
 
   const handleShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const url = `https://events.gosayhello.app/events/${event.id}`;
+    // Custom link (thc27.gosayhello.app) when the organizer set one; looked up when the card showed.
+    const url = eventShareUrlFrom(event.id);
     if (typeof navigator !== "undefined" && (navigator as any).share) {
       try {
         await (navigator as any).share({

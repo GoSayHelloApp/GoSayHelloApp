@@ -13,6 +13,7 @@ import { ReactElement, useState } from "react";
 import { Icon } from "@iconify/react";
 import { Link, useNavigate } from "react-router-dom";
 import RSVPButton from "../RSVP/RSVPButton";
+import { copyEventLink } from "../../../services/events/eventLinkApi";
 
 function EventCard({
   picture,
@@ -61,8 +62,8 @@ function EventCard({
 
   const handleShareClick = (e: any) => {
     e.stopPropagation(); // Prevent the click event from bubbling up to the parent Box
-    const eventLink = `https://events.gosayhello.app/events/${id}`;
-    navigator.clipboard.writeText(eventLink).then(() => {
+    // Custom link (thc27.gosayhello.app) when the organizer set one.
+    copyEventLink(id).then(() => {
       setSnackbarOpen(true);
       setTimeout(() => setSnackbarOpen(false), 2000);
     });
