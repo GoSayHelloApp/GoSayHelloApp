@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
 import type { GalleryPost } from "../../../../models/responseModels/galleries";
-import { tokens } from "../tokens";
+import { listTokens as tokens } from "../../listTokens";
 
 // A responsive photo grid for a Cover / Photo gallery, with a click-to-open lightbox
 // (arrow / swipe / keyboard navigation). Flattens every image across all posts.

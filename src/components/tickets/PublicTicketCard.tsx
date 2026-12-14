@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Box, Tooltip } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { tokens } from "../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../pages/events/listTokens";
 import { withAlpha } from "../../pages/events/invitation/useColorExtraction";
 import type { PublicTicket } from "../../models/responseModels/publicEventTickets";
 import { processingFeeUsd } from "../../utils/ticketPricing";
@@ -10,19 +10,19 @@ import {
   getTicketSaleState,
 } from "../../utils/eventTimezone";
 
-/** iOS ListOfTickets palette (system colors). */
+/** Ticket palette — dark page, gosayhelloapp.com orange. Keep these 6-digit hex (used with withAlpha). */
 const IOS = {
-  card: "#FFFFFF",
-  border: "#E8E8ED",
-  ink: "#1C1C1E",
-  inkSecondary: "#3A3A3C",
-  gray: "#8E8E93",
-  darkGray: "#555555",
-  orange: "#FF9500",
+  card: "#1E1814",
+  border: "#3A322C",
+  ink: "#FFFFFF",
+  inkSecondary: "#D9D3CD",
+  gray: "#A39C95",
+  darkGray: "#C8C1BA",
+  orange: "#EC7D30",
   green: "#34C759",
-  red: "#FF3B30",
-  black: "#010101",
-  fieldBg: "#F5F5F7",
+  red: "#FF5A4F",
+  black: "#FFFFFF", // stepper text (was black on white)
+  fieldBg: "#2A231E",
 } as const;
 
 const FONT = tokens.font.poppins;
@@ -45,6 +45,7 @@ export default function PublicTicketCard({ ticket, timeZone, onBuy, hideCounts =
   const isFree = price === 0;
 
   const [qty, setQty] = useState(1);
+  const [descOpen, setDescOpen] = useState(false);
 
   const state = getTicketSaleState(
     ticket.sales_start_date,
@@ -126,7 +127,7 @@ export default function PublicTicketCard({ ticket, timeZone, onBuy, hideCounts =
               mt: 1,
               borderRadius: 999,
               background: withAlpha(IOS.orange, 0.12),
-              color: "#B8690A",
+              color: "#FFB27A",
               fontFamily: FONT,
               fontSize: 10,
               fontWeight: 700,
@@ -149,26 +150,50 @@ export default function PublicTicketCard({ ticket, timeZone, onBuy, hideCounts =
           </Box>
         )}
 
-        {/* description — mobile: full text; desktop: clamped to 2 rows with full text on hover */}
+        {/* description — mobile: 3 lines + Read more; desktop: clamped to 2 rows with full text on hover */}
         {ticket.description ? (
-          <Tooltip title={ticket.description} arrow enterDelay={300} placement="top">
-            <Box
-              sx={{
-                mt: 1,
-                fontFamily: FONT,
-                fontSize: 13,
-                lineHeight: 1.5,
-                color: IOS.inkSecondary,
-                // Mobile → show in full; desktop → clamp to 2 lines.
-                display: { xs: "block", md: "-webkit-box" },
-                WebkitLineClamp: { xs: "unset", md: "2" },
-                WebkitBoxOrient: "vertical",
-                overflow: { xs: "visible", md: "hidden" },
-              }}
-            >
-              {ticket.description}
-            </Box>
-          </Tooltip>
+          <>
+            <Tooltip title={ticket.description} arrow enterDelay={300} placement="top">
+              <Box
+                sx={{
+                  mt: 1,
+                  fontFamily: FONT,
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                  color: IOS.inkSecondary,
+                  display: descOpen ? { xs: "block", md: "-webkit-box" } : "-webkit-box",
+                  WebkitLineClamp: descOpen ? { xs: "unset", md: "2" } : { xs: "3", md: "2" },
+                  WebkitBoxOrient: "vertical",
+                  overflow: descOpen ? { xs: "visible", md: "hidden" } : "hidden",
+                }}
+              >
+                {ticket.description}
+              </Box>
+            </Tooltip>
+            {ticket.description.length > 120 && (
+              <Box
+                component="button"
+                type="button"
+                onClick={() => setDescOpen((o) => !o)}
+                sx={{
+                  display: { xs: "inline-flex", md: "none" },
+                  alignSelf: "flex-start",
+                  mt: 0.5,
+                  p: 0,
+                  appearance: "none",
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  fontFamily: FONT,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: tokens.color.brandOrange,
+                }}
+              >
+                {descOpen ? "Show less" : "Read more"}
+              </Box>
+            )}
+          </>
         ) : null}
 
         {/* availability (hidden when the organizer hides the ticket count; "Sold out" still shows) */}
@@ -277,7 +302,7 @@ export default function PublicTicketCard({ ticket, timeZone, onBuy, hideCounts =
                   <Icon icon="ph:gift-fill" width={22} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Box sx={{ fontFamily: FONT, fontSize: 14, fontWeight: 700, color: "#1B7A3D" }}>
+                  <Box sx={{ fontFamily: FONT, fontSize: 14, fontWeight: 700, color: "#5FD38A" }}>
                     Free admission
                   </Box>
                   <Box sx={{ fontFamily: FONT, fontSize: 12, lineHeight: 1.45, color: IOS.darkGray }}>
@@ -316,7 +341,7 @@ export default function PublicTicketCard({ ticket, timeZone, onBuy, hideCounts =
                 border: "none",
                 borderRadius: "14px",
                 cursor: "pointer",
-                background: IOS.black,
+                background: tokens.brandGrad,
                 color: "#FFFFFF",
                 fontFamily: FONT,
                 fontWeight: 600,

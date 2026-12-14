@@ -4,7 +4,7 @@ import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
 import { useGetPublicEventGalleriesQuery } from "../../../../services/events/galleryApi";
 import type { Gallery } from "../../../../models/responseModels/galleries";
-import { tokens } from "../tokens";
+import { listTokens as tokens } from "../../listTokens";
 import { Reveal, SectionLabel } from "../Primitives";
 
 // The public event page's "Event gallery" section. Renders only public galleries (the
@@ -39,16 +39,16 @@ const GalleryTile: React.FC<{ gallery: Gallery; accent: string; onOpen: () => vo
         borderRadius: "18px",
         overflow: "hidden",
         cursor: "pointer",
-        background: "#fff",
-        border: "0.5px solid #E6E5E8",
-        boxShadow: "0 4px 12px rgba(20,19,26,0.09)",
+        background: tokens.color.raised,
+        border: "0.5px solid rgba(255,255,255,0.10)",
+        boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
         transition: "transform 200ms ease, box-shadow 200ms ease",
-        "&:hover": { transform: "translateY(-3px)", boxShadow: "0 8px 22px rgba(20,19,26,0.14)" },
+        "&:hover": { transform: "translateY(-3px)", boxShadow: "0 8px 22px rgba(0,0,0,0.5)" },
         "&:active": { transform: "scale(0.98)" },
       }}
     >
       {/* Photo zone */}
-      <Box sx={{ position: "relative", width: "100%", aspectRatio: "5 / 4", background: "#F0EFF1" }}>
+      <Box sx={{ position: "relative", width: "100%", aspectRatio: "5 / 4", background: "#2A231E" }}>
         {hasImage ? (
           <Box
             component="img"
@@ -67,11 +67,11 @@ const GalleryTile: React.FC<{ gallery: Gallery; accent: string; onOpen: () => vo
               alignItems: "center",
               justifyContent: "center",
               gap: 0.5,
-              color: "#A8A6AD",
+              color: tokens.color.inkMuted,
             }}
           >
             <Icon icon={isMixed ? "mdi:image-multiple-outline" : isVideo ? "mdi:play-box-multiple-outline" : "mdi:image-multiple-outline"} width={34} height={34} />
-            <Box sx={{ fontFamily: tokens.font.sans, fontSize: 11, fontWeight: 600, color: "#9A96A3" }}>
+            <Box sx={{ fontFamily: tokens.font.sans, fontSize: 11, fontWeight: 600, color: tokens.color.inkMuted }}>
               {`No ${noun}s yet`}
             </Box>
           </Box>
@@ -95,13 +95,13 @@ const GalleryTile: React.FC<{ gallery: Gallery; accent: string; onOpen: () => vo
       </Box>
 
       {/* White info shelf */}
-      <Box sx={{ px: 1.5, pt: 1.25, pb: 1.5, background: "#fff" }}>
+      <Box sx={{ px: 1.5, pt: 1.25, pb: 1.5, background: tokens.color.raised }}>
         <Box
           sx={{
             fontFamily: tokens.font.sans,
             fontWeight: 800,
             fontSize: 15,
-            color: "#1C1B22",
+            color: tokens.color.inkPrimary,
             lineHeight: 1.2,
             whiteSpace: "nowrap",
             overflow: "hidden",
@@ -110,7 +110,7 @@ const GalleryTile: React.FC<{ gallery: Gallery; accent: string; onOpen: () => vo
         >
           {gallery.title}
         </Box>
-        <Box sx={{ fontFamily: tokens.font.sans, fontWeight: 500, fontSize: 12, color: "#807D88", mt: 0.4 }}>
+        <Box sx={{ fontFamily: tokens.font.sans, fontWeight: 500, fontSize: 12, color: tokens.color.inkSecondary, mt: 0.4 }}>
           {metaText}
         </Box>
       </Box>
@@ -130,9 +130,9 @@ const EventGalleriesSection: React.FC<EventGalleriesSectionProps> = ({ eventId, 
   if (galleries.length === 0) return null;
 
   return (
-    <Box sx={{ mt: { xs: 2, md: 4 }, mb: { xs: 4, md: 6 } }}>
+    <Box sx={{ mb: { xs: 0, md: 8 } }}>
       <Reveal>
-        <Box sx={{ maxWidth: 880 }}>
+        <Box>
           <SectionLabel
             numeral={numeral}
             title={galleries.length === 1 ? "Photo and Video Gallery" : "Photo and Video Galleries"}
@@ -140,13 +140,13 @@ const EventGalleriesSection: React.FC<EventGalleriesSectionProps> = ({ eventId, 
           />
           <Box
             sx={{
-              mt: { xs: 1, md: 1.5 },
               display: "grid",
               gridTemplateColumns: {
                 xs: "repeat(auto-fill, minmax(150px, 1fr))",
-                sm: "repeat(auto-fill, minmax(180px, 1fr))",
+                sm: "repeat(auto-fill, minmax(200px, 1fr))",
+                lg: "repeat(auto-fill, minmax(240px, 1fr))",
               },
-              gap: 1.5,
+              gap: { xs: 1.5, md: 2 },
             }}
           >
             {galleries.map((g) => (

@@ -1,7 +1,8 @@
 import React, { useId, useState } from "react";
 import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import { tokens as lightTokens } from "../../../pages/events/invitation/tokens";
+import { listTokens } from "../../../pages/events/listTokens";
 import { withAlpha } from "../../../pages/events/invitation/useColorExtraction";
 
 export interface AuthTextFieldProps
@@ -17,6 +18,8 @@ export interface AuthTextFieldProps
   startAdornment?: React.ReactNode;
   endAdornment?: React.ReactNode;
   fullWidth?: boolean;
+  /** Dark field (login, sign-up, ticket checkout). Pass false for a light page. */
+  dark?: boolean;
 }
 
 /**
@@ -35,6 +38,7 @@ const AuthTextField = React.forwardRef<HTMLInputElement, AuthTextFieldProps>(
       startAdornment,
       endAdornment,
       fullWidth: _fullWidth,
+      dark = true,
       value,
       placeholder,
       onFocus,
@@ -44,6 +48,7 @@ const AuthTextField = React.forwardRef<HTMLInputElement, AuthTextFieldProps>(
     ref
   ) {
     const [focused, setFocused] = useState(false);
+    const tokens = dark ? listTokens : lightTokens;
     const accent = tokens.color.brandOrange;
     const errColor = "#D14545";
     const inputId = useId();

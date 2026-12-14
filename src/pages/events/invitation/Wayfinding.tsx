@@ -3,7 +3,7 @@ import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { APIProvider, Map } from "@vis.gl/react-google-maps";
 import MapStyles from "../../../configs/mapStylesConfig.json";
-import { tokens } from "./tokens";
+import { listTokens as tokens } from "../listTokens";
 import { withAlpha } from "./useColorExtraction";
 import { prefersReducedMotion } from "./useReveal";
 
@@ -101,10 +101,10 @@ export function Wayfinding({
           background: tokens.color.raised,
           border: `1px solid ${tokens.color.line}`,
           boxShadow: tokens.shadow.soft,
-          p: { xs: 3, md: 4 },
+          p: { xs: 2.5, md: 4 },
           display: "flex",
           flexDirection: "column",
-          minHeight: { xs: 280, md: 0 },
+          minHeight: { xs: 0, md: 0 },
         }}
       >
         <Box
@@ -164,7 +164,7 @@ export function Wayfinding({
           sx={{
             position: "relative",
             fontFamily: tokens.font.serif,
-            fontSize: { xs: 22, md: 26 },
+            fontSize: { xs: 18, md: 24 },
             fontWeight: 500,
             lineHeight: 1.25,
             letterSpacing: "-0.015em",
@@ -204,8 +204,8 @@ export function Wayfinding({
         <Box
           sx={{
             position: "relative",
-            mt: 3,
-            pt: 2.5,
+            mt: { xs: 2, md: 3 },
+            pt: { xs: 2, md: 2.5 },
             borderTop: `1px dashed ${tokens.color.line}`,
           }}
         >
@@ -225,10 +225,7 @@ export function Wayfinding({
           <Box
             sx={{
               display: "grid",
-              gridTemplateColumns: {
-                xs: "repeat(2, 1fr)",
-                sm: "repeat(4, 1fr)",
-              },
+              gridTemplateColumns: "repeat(4, 1fr)",
               gap: 1,
             }}
           >
@@ -289,7 +286,7 @@ export function Wayfinding({
           }}
           sx={{
             position: "relative",
-            mt: 2.5,
+            mt: 2,
             display: "inline-flex",
             alignSelf: "flex-start",
             alignItems: "center",
@@ -364,8 +361,8 @@ export function Wayfinding({
           border: `1px solid ${tokens.color.line}`,
           boxShadow: tokens.shadow.lift,
           background: tokens.color.raised,
-          height: { xs: 320, md: "auto" },
-          minHeight: { xs: 320, md: 420 },
+          height: { xs: 220, md: "auto" },
+          minHeight: { xs: 220, md: 360 },
         }}
       >
         {mount && (
@@ -417,8 +414,8 @@ export function Wayfinding({
             px: 1.5,
             py: 0.75,
             borderRadius: 999,
-            background: withAlpha("#FFFFFF", 0.92),
-            border: `1px solid ${withAlpha("#FFFFFF", 0.4)}`,
+            background: withAlpha(tokens.color.paper, 0.85),
+            border: `1px solid ${withAlpha("#FFFFFF", 0.16)}`,
             backdropFilter: "blur(8px)",
             fontFamily: tokens.font.sans,
             fontSize: 11,

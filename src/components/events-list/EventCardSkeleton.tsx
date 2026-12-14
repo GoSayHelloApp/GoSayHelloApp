@@ -1,8 +1,8 @@
 import { Box } from "@mui/material";
-import { tokens } from "../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../pages/events/listTokens";
 
 const shimmer = {
-  background: `linear-gradient(90deg, ${tokens.color.line} 0%, rgba(20,19,26,0.04) 50%, ${tokens.color.line} 100%)`,
+  background: `linear-gradient(90deg, ${tokens.color.line} 0%, rgba(255,255,255,0.16) 50%, ${tokens.color.line} 100%)`,
   backgroundSize: "200% 100%",
   animation: "invitation-skeleton 1.6s ease-in-out infinite",
   "@keyframes invitation-skeleton": {

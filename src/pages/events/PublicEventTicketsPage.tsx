@@ -2,7 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate, useParams } from "react-router-dom";
-import { tokens } from "./invitation/tokens";
+import {
+  listTokens as tokens,
+  useDarkCanvas,
+  pageContainerSx,
+} from "./listTokens";
+import {
+  HeaderJoinButton,
+  HeaderLogo,
+  HeaderOpenAppButton,
+  headerBarSx,
+} from "../../components/events/PublicHeader";
 import { withAlpha } from "./invitation/useColorExtraction";
 import EventFooter from "../../components/events/eventFooter";
 import { usePublicEventTickets } from "../../hooks/usePublicEventTickets";
@@ -27,11 +37,16 @@ import {
 } from "../../utils/ticketDownload";
 import { trackEventTraffic } from "../../services/events/eventTrafficApi";
 import { useEventLinkSettings } from "../../services/events/eventLinkApi";
-import { isInAppBrowser, openGoSayHelloApp, safariUrl } from "../../utils/openApp";
+import {
+  isInAppBrowser,
+  openGoSayHelloApp,
+  safariUrl,
+} from "../../utils/openApp";
 
 const accent = tokens.color.brandOrange;
 
 export default function PublicEventTicketsPage() {
+  useDarkCanvas();
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const { event, tickets, isLoading, error } = usePublicEventTickets(eventId);
@@ -49,7 +64,7 @@ export default function PublicEventTicketsPage() {
 
   const timeZone = useMemo(
     () => resolveEventIanaTimeZone(event?.latitude, event?.longitude),
-    [event?.latitude, event?.longitude]
+    [event?.latitude, event?.longitude],
   );
 
   const [emailModal, setEmailModal] = useState<{
@@ -118,11 +133,11 @@ export default function PublicEventTicketsPage() {
   const handlePurchased = (
     groups: PurchasedTicketGroup[],
     buyerEmail: string,
-    message: string
+    message: string,
   ) => {
     nodeMap.current.clear();
     setEmailModal((s) => ({ ...s, open: false }));
-    trackEventTraffic(eventId, "convert");   // organizer Traffic tab
+    trackEventTraffic(eventId, "convert"); // organizer Traffic tab
     setPurchased({
       tickets: flattenPurchasedTickets(groups),
       email: buyerEmail,
@@ -188,7 +203,7 @@ export default function PublicEventTicketsPage() {
         background: tokens.color.paper,
         color: tokens.color.inkPrimary,
         fontFamily: tokens.font.sans,
-        overflowX: "hidden",
+        overflowX: "clip",
       }}
     >
       {/* Soft top wash */}
@@ -202,10 +217,10 @@ export default function PublicEventTicketsPage() {
           height: 480,
           background: `radial-gradient(60% 80% at 70% 10%, ${withAlpha(
             accent,
-            0.12
+            0.12,
           )} 0%, ${withAlpha(accent, 0)} 70%), linear-gradient(180deg, ${withAlpha(
             accent,
-            0.05
+            0.05,
           )} 0%, ${tokens.color.paper} 100%)`,
           pointerEvents: "none",
           zIndex: 0,
@@ -213,23 +228,15 @@ export default function PublicEventTicketsPage() {
       />
 
       {/* Top bar */}
-      <Box
-        sx={{
-          position: "relative",
-          zIndex: 2,
-          borderBottom: `1px solid ${tokens.color.line}`,
-        }}
-      >
+      <Box sx={headerBarSx}>
         <Box
           sx={{
-            maxWidth: 1200,
-            mx: "auto",
-            px: { xs: 2.5, sm: 5, md: 8 },
+            ...pageContainerSx,
             py: { xs: 1.5, md: 2 },
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 2,
+            gap: { xs: 1, sm: 2 },
           }}
         >
           <Box
@@ -242,65 +249,60 @@ export default function PublicEventTicketsPage() {
               textDecoration: "none",
             }}
           >
-            <Box
-              component="img"
-              src="/images/gosayhello-hand.png"
-              alt=""
-              sx={{ width: { xs: 28, md: 32 }, height: { xs: 28, md: 32 }, borderRadius: "50%", display: "block" }}
-            />
-            <Box
-              sx={{
-                fontFamily: tokens.font.serif,
-                fontSize: { xs: 18, md: 22 },
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-                lineHeight: 1,
-                color: tokens.color.inkPrimary,
-              }}
-            >
-              GoSay
-              <Box component="span" sx={{ color: accent }}>
-                HELLO
-              </Box>
-            </Box>
+            <HeaderLogo />
           </Box>
 
           <Box
-            component="button"
-            type="button"
-            onClick={goBack}
             sx={{
-              appearance: "none",
-              background: "transparent",
-              border: "none",
-              cursor: "pointer",
-              display: "inline-flex",
+              display: "flex",
               alignItems: "center",
-              gap: 0.5,
-              px: 1.25,
-              py: 1,
-              color: tokens.color.inkPrimary,
-              fontFamily: tokens.font.sans,
-              fontSize: { xs: 12, md: 13 },
-              fontWeight: 600,
-              letterSpacing: "0.01em",
-              outline: "none",
-              WebkitTapHighlightColor: "transparent",
-              transition: `color 200ms ${tokens.motion.swift}`,
-              "& .back": { display: "inline-flex", transition: `transform 220ms ${tokens.motion.swift}` },
-              "&:hover": { color: accent },
-              "&:hover .back": { transform: "translateX(-3px)" },
+              gap: { xs: 0.75, md: 1.5 },
             }}
           >
-            <Box component="span" className="back">
-              <Icon icon="ph:arrow-left-bold" width={12} />
+            <Box
+              component="button"
+              type="button"
+              onClick={goBack}
+              aria-label="Back to event"
+              sx={{
+                appearance: "none",
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 0.5,
+                // phones: arrow only, so Login + Open app still fit
+                px: { xs: 0.5, sm: 1.25 },
+                py: 1,
+                color: tokens.color.inkPrimary,
+                fontFamily: tokens.font.sans,
+                fontSize: { xs: 12, md: 13 },
+                fontWeight: 600,
+                letterSpacing: "0.01em",
+                outline: "none",
+                WebkitTapHighlightColor: "transparent",
+                transition: `color 200ms ${tokens.motion.swift}`,
+                "& .back": {
+                  display: "inline-flex",
+                  transition: `transform 220ms ${tokens.motion.swift}`,
+                },
+                "&:hover": { color: accent },
+                "&:hover .back": { transform: "translateX(-3px)" },
+              }}
+            >
+              <Box component="span" className="back">
+                <Icon icon="ph:arrow-left-bold" width={16} />
+              </Box>
+              <Box
+                component="span"
+                sx={{ display: { xs: "none", sm: "inline" } }}
+              >
+                Back to event
+              </Box>
             </Box>
-            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-              Back to event
-            </Box>
-            <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
-              Event
-            </Box>
+            <HeaderJoinButton />
+            <HeaderOpenAppButton onClick={() => openGoSayHelloApp(eventId)} />
           </Box>
         </Box>
       </Box>
@@ -309,9 +311,7 @@ export default function PublicEventTicketsPage() {
         sx={{
           position: "relative",
           zIndex: 1,
-          maxWidth: 1200,
-          mx: "auto",
-          px: { xs: 2.5, sm: 5, md: 8 },
+          ...pageContainerSx,
           pt: { xs: 1.5, sm: 1.75, md: 2 },
           pb: { xs: 6, sm: 8, md: 10 },
         }}
@@ -329,244 +329,267 @@ export default function PublicEventTicketsPage() {
             onDone={goBack}
           />
         ) : (
-        <>
-        {/* Hero */}
-        <Box sx={{ mb: { xs: 1.25, md: 1.75 }, maxWidth: 820 }}>
-          {/* Kicker — top */}
-          <Box
-            sx={{
-              fontFamily: tokens.font.sans,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.22em",
-              textTransform: "uppercase",
-              color: accent,
-              mb: 1.75,
-            }}
-          >
-            Buy Tickets
-          </Box>
-
-          {/* Image + (name above, type below) */}
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: { xs: 2, md: 2.5 },
-            }}
-          >
-            {event?.event_image ? (
+          <>
+            {/* Hero */}
+            <Box sx={{ mb: { xs: 1.25, md: 1.75 }, maxWidth: 820 }}>
+              {/* Kicker — top */}
               <Box
-                component="img"
-                src={event.event_image}
-                alt={event.event_name}
                 sx={{
-                  width: { xs: 60, sm: 72, md: 88 },
-                  height: { xs: 60, sm: 72, md: 88 },
-                  borderRadius: "18px",
-                  objectFit: "cover",
-                  display: "block",
-                  flexShrink: 0,
-                  border: `1px solid ${tokens.color.line}`,
-                  boxShadow: tokens.shadow.soft,
-                }}
-              />
-            ) : null}
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                component="h1"
-                sx={{
-                  fontFamily: tokens.font.serif,
+                  fontFamily: tokens.font.sans,
+                  fontSize: 11,
                   fontWeight: 700,
-                  fontSize: { xs: 30, sm: 44, md: 56 },
-                  lineHeight: 1.02,
-                  letterSpacing: "-0.03em",
-                  color: tokens.color.inkPrimary,
-                  m: 0,
+                  letterSpacing: "0.22em",
+                  textTransform: "uppercase",
+                  color: accent,
+                  mb: 1.75,
                 }}
               >
-                {event?.event_name || "Tickets"}
-              </Typography>
+                Buy Tickets
+              </Box>
 
-              {/* Event type — under the event name */}
-              {eventType ? (
+              {/* Image + (name above, type below) */}
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: { xs: 2, md: 2.5 },
+                }}
+              >
+                {event?.event_image ? (
+                  <Box
+                    component="img"
+                    src={event.event_image}
+                    alt={event.event_name}
+                    sx={{
+                      width: { xs: 60, sm: 72, md: 88 },
+                      height: { xs: 60, sm: 72, md: 88 },
+                      borderRadius: "18px",
+                      objectFit: "cover",
+                      display: "block",
+                      flexShrink: 0,
+                      border: `1px solid ${tokens.color.line}`,
+                      boxShadow: tokens.shadow.soft,
+                    }}
+                  />
+                ) : null}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    component="h1"
+                    sx={{
+                      fontFamily: tokens.font.serif,
+                      fontWeight: 700,
+                      fontSize: { xs: 30, sm: 44, md: 56 },
+                      lineHeight: 1.02,
+                      letterSpacing: "-0.03em",
+                      color: tokens.color.inkPrimary,
+                      m: 0,
+                    }}
+                  >
+                    {event?.event_name || "Tickets"}
+                  </Typography>
+
+                  {/* Event type — under the event name */}
+                  {eventType ? (
+                    <Box
+                      sx={{
+                        mt: 1,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 0.5,
+                        px: 1.25,
+                        py: 0.5,
+                        borderRadius: 999,
+                        background: withAlpha(accent, 0.12),
+                        color: accent,
+                        fontFamily: tokens.font.sans,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        letterSpacing: "0.12em",
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 5,
+                          height: 5,
+                          borderRadius: "50%",
+                          background: accent,
+                        }}
+                      />
+                      {eventType}
+                    </Box>
+                  ) : null}
+                </Box>
+              </Box>
+
+              {/* address */}
+              {event?.address_1 ? (
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: 0.75,
+                    fontFamily: tokens.font.sans,
+                    fontSize: 14,
+                    lineHeight: 1.45,
+                    color: tokens.color.inkSecondary,
+                    maxWidth: { xs: "100%", md: 540 },
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: "inline-flex",
+                      color: accent,
+                      flexShrink: 0,
+                      mt: "2px",
+                    }}
+                  >
+                    <Icon icon="ph:map-pin-fill" width={15} />
+                  </Box>
+                  <Box component="span" sx={{ minWidth: 0 }}>
+                    {event.address_1}
+                  </Box>
+                </Box>
+              ) : null}
+
+              {/* timezone line — under address */}
+              {event ? (
                 <Box
                   sx={{
                     mt: 1,
-                    display: "inline-flex",
+                    display: "flex",
                     alignItems: "center",
-                    gap: 0.5,
-                    px: 1.25,
-                    py: 0.5,
-                    borderRadius: 999,
-                    background: withAlpha(accent, 0.12),
-                    color: accent,
+                    gap: 0.75,
                     fontFamily: tokens.font.sans,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.12em",
-                    textTransform: "uppercase",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: accent,
                   }}
                 >
-                  <Box sx={{ width: 5, height: 5, borderRadius: "50%", background: accent }} />
-                  {eventType}
+                  <Icon icon="ph:globe-simple" width={14} />
+                  {formatTimezoneHeader(timeZone)}
                 </Box>
               ) : null}
             </Box>
-          </Box>
 
-          {/* address */}
-          {event?.address_1 ? (
-            <Box
-              sx={{
-                mt: 1.5,
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 0.75,
-                fontFamily: tokens.font.sans,
-                fontSize: 14,
-                lineHeight: 1.45,
-                color: tokens.color.inkSecondary,
-                maxWidth: { xs: "100%", md: 540 },
-              }}
-            >
-              <Box sx={{ display: "inline-flex", color: accent, flexShrink: 0, mt: "2px" }}>
-                <Icon icon="ph:map-pin-fill" width={15} />
-              </Box>
-              <Box component="span" sx={{ minWidth: 0 }}>
-                {event.address_1}
-              </Box>
-            </Box>
-          ) : null}
-
-          {/* timezone line — under address */}
-          {event ? (
-            <Box
-              sx={{
-                mt: 1,
-                display: "flex",
-                alignItems: "center",
-                gap: 0.75,
-                fontFamily: tokens.font.sans,
-                fontSize: 12.5,
-                fontWeight: 600,
-                color: accent,
-              }}
-            >
-              <Icon icon="ph:globe-simple" width={14} />
-              {formatTimezoneHeader(timeZone)}
-            </Box>
-          ) : null}
-        </Box>
-
-        {/* Members skip the email step: buy in the app */}
-        {!isEmpty && (
-          <Box
-            component="button"
-            type="button"
-            onClick={() => openGoSayHelloApp(eventId)}
-            sx={{
-              appearance: "none",
-              cursor: "pointer",
-              mb: { xs: 2, md: 2.5 },
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 1,
-              px: 2.25,
-              py: 1.25,
-              borderRadius: 999,
-              border: `1.5px solid ${accent}`,
-              background: withAlpha(accent, 0.08),
-              color: tokens.color.inkPrimary,
-              fontFamily: tokens.font.sans,
-              fontSize: 14,
-              fontWeight: 700,
-              "&:hover": { background: withAlpha(accent, 0.14) },
-            }}
-          >
-            <Icon icon="ph:device-mobile-fill" width={18} />
-            Already a member? Get your tickets in the app
-          </Box>
-        )}
-
-        {/* Grid */}
-        {isLoading ? (
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)" },
-              gap: { xs: 2.5, md: 3 },
-            }}
-          >
-            {[0, 1, 2].map((i) => (
+            {/* Members skip the email step: buy in the app */}
+            {!isEmpty && (
               <Box
-                key={i}
+                component="button"
+                type="button"
+                onClick={() => openGoSayHelloApp(eventId)}
                 sx={{
-                  height: 360,
-                  borderRadius: `${tokens.radius.lg}px`,
-                  border: `1px solid ${tokens.color.line}`,
-                  background: `linear-gradient(90deg, ${withAlpha(
-                    tokens.color.inkPrimary,
-                    0.04
-                  )} 25%, ${withAlpha(tokens.color.inkPrimary, 0.07)} 37%, ${withAlpha(
-                    tokens.color.inkPrimary,
-                    0.04
-                  )} 63%)`,
-                  backgroundSize: "400% 100%",
-                  animation: "ticketShimmer 1.4s ease infinite",
-                  "@keyframes ticketShimmer": {
-                    "0%": { backgroundPosition: "100% 0" },
-                    "100%": { backgroundPosition: "0 0" },
-                  },
+                  appearance: "none",
+                  cursor: "pointer",
+                  mb: { xs: 2, md: 2.5 },
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 1,
+                  px: 2.25,
+                  py: 1.25,
+                  borderRadius: 999,
+                  border: `1.5px solid ${accent}`,
+                  background: withAlpha(accent, 0.08),
+                  color: tokens.color.inkPrimary,
+                  fontFamily: tokens.font.sans,
+                  fontSize: 14,
+                  fontWeight: 700,
+                  "&:hover": { background: withAlpha(accent, 0.14) },
                 }}
+              >
+                <Icon icon="ph:device-mobile-fill" width={18} />
+                Already a member? Get your tickets in the app
+              </Box>
+            )}
+
+            {/* Grid */}
+            {isLoading ? (
+              <Box
+                sx={{
+                  display: "grid",
+                  // desktop: cards capped at 400px wide, as many per row as fit
+                  gridTemplateColumns: {
+                    xs: "1fr",
+                    sm: "repeat(2, 1fr)",
+                    md: "repeat(auto-fill, minmax(320px, 400px))",
+                  },
+                  gap: { xs: 2.5, md: 3 },
+                }}
+              >
+                {[0, 1, 2].map((i) => (
+                  <Box
+                    key={i}
+                    sx={{
+                      height: 360,
+                      borderRadius: `${tokens.radius.lg}px`,
+                      border: `1px solid ${tokens.color.line}`,
+                      background: `linear-gradient(90deg, ${withAlpha(
+                        tokens.color.inkPrimary,
+                        0.04,
+                      )} 25%, ${withAlpha(tokens.color.inkPrimary, 0.07)} 37%, ${withAlpha(
+                        tokens.color.inkPrimary,
+                        0.04,
+                      )} 63%)`,
+                      backgroundSize: "400% 100%",
+                      animation: "ticketShimmer 1.4s ease infinite",
+                      "@keyframes ticketShimmer": {
+                        "0%": { backgroundPosition: "100% 0" },
+                        "100%": { backgroundPosition: "0 0" },
+                      },
+                    }}
+                  />
+                ))}
+              </Box>
+            ) : null}
+
+            {!isLoading && !error && tickets.length > 0 ? (
+              <Box
+                sx={{
+                  display: "grid",
+                  // desktop: cards capped at 400px wide, as many per row as fit
+                  gridTemplateColumns: {
+                    xs: "1fr",
+                    sm: "repeat(2, 1fr)",
+                    md: "repeat(auto-fill, minmax(320px, 400px))",
+                  },
+                  gap: { xs: 2.5, md: 3 },
+                  alignItems: "stretch",
+                }}
+              >
+                {tickets.map((t) => (
+                  <PublicTicketCard
+                    key={t.ticket_id}
+                    ticket={t}
+                    timeZone={timeZone}
+                    onBuy={handleBuy}
+                    hideCounts={hideCounts}
+                  />
+                ))}
+              </Box>
+            ) : null}
+
+            {/* Empty */}
+            {isEmpty ? (
+              <StateCard
+                title="No tickets on sale"
+                subtitle="There are no tickets available for this event right now. Check back soon."
+                actionLabel="Back to event"
+                onAction={goBack}
               />
-            ))}
-          </Box>
-        ) : null}
+            ) : null}
 
-        {!isLoading && !error && tickets.length > 0 ? (
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)" },
-              gap: { xs: 2.5, md: 3 },
-              alignItems: "stretch",
-            }}
-          >
-            {tickets.map((t) => (
-              <PublicTicketCard
-                key={t.ticket_id}
-                ticket={t}
-                timeZone={timeZone}
-                onBuy={handleBuy}
-                hideCounts={hideCounts}
+            {/* Error */}
+            {error && !isLoading ? (
+              <StateCard
+                title="Couldn't load tickets"
+                subtitle="Check your connection and try again."
+                actionLabel="Retry"
+                onAction={() => window.location.reload()}
+                filled
               />
-            ))}
-          </Box>
-        ) : null}
-
-        {/* Empty */}
-        {isEmpty ? (
-          <StateCard
-            title="No tickets on sale"
-            subtitle="There are no tickets available for this event right now. Check back soon."
-            actionLabel="Back to event"
-            onAction={goBack}
-          />
-        ) : null}
-
-        {/* Error */}
-        {error && !isLoading ? (
-          <StateCard
-            title="Couldn't load tickets"
-            subtitle="Check your connection and try again."
-            actionLabel="Retry"
-            onAction={() => window.location.reload()}
-            filled
-          />
-        ) : null}
-
-        </>
+            ) : null}
+          </>
         )}
 
         {/* Footer */}
@@ -594,7 +617,13 @@ function canAddToAppleWallet(): boolean {
   return isIOSDevice();
 }
 
-function AppleWalletButtons({ links, total }: { links: AppleWalletLink[]; total: number }) {
+function AppleWalletButtons({
+  links,
+  total,
+}: {
+  links: AppleWalletLink[];
+  total: number;
+}) {
   if (!links.length || !canAddToAppleWallet()) return null;
   // Instagram / Facebook … in-app browsers download the pass but can't hand it to Wallet.
   const inApp = isInAppBrowser();
@@ -613,6 +642,7 @@ function AppleWalletButtons({ links, total }: { links: AppleWalletLink[]; total:
             py: 1.2,
             borderRadius: 999,
             background: "#000000",
+            border: "1px solid rgba(255,255,255,0.25)",
             color: "#FFFFFF",
             textDecoration: "none",
             fontFamily: tokens.font.sans,
@@ -626,10 +656,10 @@ function AppleWalletButtons({ links, total }: { links: AppleWalletLink[]; total:
           {inApp
             ? "Open in Safari to add to Apple Wallet"
             : links.length > 1
-            ? `Add tickets ${l.from}–${l.to} to Apple Wallet`
-            : total > 1
-            ? `Add all ${total} to Apple Wallet`
-            : "Add to Apple Wallet"}
+              ? `Add tickets ${l.from}–${l.to} to Apple Wallet`
+              : total > 1
+                ? `Add all ${total} to Apple Wallet`
+                : "Add to Apple Wallet"}
         </Box>
       ))}
     </>
@@ -676,7 +706,7 @@ function PurchasedTicketsView({
             py: 0.6,
             borderRadius: 999,
             background: withAlpha("#34C759", 0.14),
-            color: "#1B7A3D",
+            color: "#5FD38A",
             fontFamily: tokens.font.sans,
             fontSize: 11,
             fontWeight: 700,
@@ -700,7 +730,10 @@ function PurchasedTicketsView({
           }}
         >
           {count === 1 ? "This is your " : "These are your "}
-          <Box component="span" sx={{ fontStyle: "italic", fontWeight: 500, color: accent }}>
+          <Box
+            component="span"
+            sx={{ fontStyle: "italic", fontWeight: 500, color: accent }}
+          >
             {count === 1 ? "ticket" : "tickets"}
           </Box>
           .
@@ -717,7 +750,10 @@ function PurchasedTicketsView({
           {count === 1 ? (
             <>
               Your ticket has been sent to{" "}
-              <Box component="span" sx={{ fontWeight: 700, color: tokens.color.inkPrimary }}>
+              <Box
+                component="span"
+                sx={{ fontWeight: 700, color: tokens.color.inkPrimary }}
+              >
                 {email}
               </Box>
               . Show the QR code at the door, or download it below.
@@ -725,7 +761,10 @@ function PurchasedTicketsView({
           ) : (
             <>
               {count} tickets have been sent to{" "}
-              <Box component="span" sx={{ fontWeight: 700, color: tokens.color.inkPrimary }}>
+              <Box
+                component="span"
+                sx={{ fontWeight: 700, color: tokens.color.inkPrimary }}
+              >
                 {email}
               </Box>
               . Show the QR codes at the door, or download them below.
@@ -744,8 +783,9 @@ function PurchasedTicketsView({
               appearance: "none",
               border: "none",
               cursor: "pointer",
-              background: tokens.color.inkPrimary,
-              color: "#FFFFFF",
+              // white pill with dark text (like Get Tickets) on the dark page
+              background: "linear-gradient(180deg, #FFFFFF 0%, #F1ECE6 100%)",
+              color: "#14131A",
               fontFamily: tokens.font.sans,
               fontSize: 13,
               fontWeight: 700,
@@ -756,10 +796,14 @@ function PurchasedTicketsView({
               display: "inline-flex",
               alignItems: "center",
               gap: 1,
-              "&:hover": { filter: "brightness(1.25)" },
+              "&:hover": { filter: "brightness(0.96)" },
             }}
           >
-            <Icon icon="ph:chats-circle-fill" width={18} />
+            <Icon
+              icon="ph:chats-circle-fill"
+              width={18}
+              color={tokens.color.brandOrange}
+            />
             Open the app to chat with who&apos;s going
           </Box>
           {count > 1 ? (
@@ -772,7 +816,7 @@ function PurchasedTicketsView({
                 appearance: "none",
                 border: "none",
                 cursor: preparingAll ? "default" : "pointer",
-                background: tokens.color.brandOrange,
+                background: tokens.brandGrad,
                 color: "#FFFFFF",
                 fontFamily: tokens.font.sans,
                 fontSize: 13,
@@ -788,7 +832,12 @@ function PurchasedTicketsView({
                 opacity: preparingAll ? 0.7 : 1,
                 boxShadow: `0 4px 12px ${withAlpha(tokens.color.brandOrange, 0.25)}`,
                 transition: "filter 200ms ease, transform 200ms ease",
-                "&:hover": preparingAll ? {} : { filter: "brightness(1.05)", transform: "translateY(-1px)" },
+                "&:hover": preparingAll
+                  ? {}
+                  : {
+                      filter: "brightness(1.05)",
+                      transform: "translateY(-1px)",
+                    },
               }}
             >
               {preparingAll ? (
@@ -800,7 +849,9 @@ function PurchasedTicketsView({
                     border: "2px solid rgba(255,255,255,0.4)",
                     borderTopColor: "#FFFFFF",
                     animation: "ticketBtnSpin 700ms linear infinite",
-                    "@keyframes ticketBtnSpin": { to: { transform: "rotate(360deg)" } },
+                    "@keyframes ticketBtnSpin": {
+                      to: { transform: "rotate(360deg)" },
+                    },
                   }}
                 />
               ) : (
@@ -849,7 +900,14 @@ function PurchasedTicketsView({
           border: `1px solid ${withAlpha(accent, 0.2)}`,
         }}
       >
-        <Box sx={{ color: accent, mt: "2px", flexShrink: 0, display: "inline-flex" }}>
+        <Box
+          sx={{
+            color: accent,
+            mt: "2px",
+            flexShrink: 0,
+            display: "inline-flex",
+          }}
+        >
           <Icon icon="ph:device-mobile-fill" width={22} />
         </Box>
         <Box>
@@ -875,7 +933,10 @@ function PurchasedTicketsView({
           >
             You can also access these tickets anytime — just sign in to the
             GoSayHELLO app with{" "}
-            <Box component="span" sx={{ fontWeight: 700, color: tokens.color.inkPrimary }}>
+            <Box
+              component="span"
+              sx={{ fontWeight: 700, color: tokens.color.inkPrimary }}
+            >
               {email}
             </Box>
             .
@@ -888,7 +949,12 @@ function PurchasedTicketsView({
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)" },
+            // desktop: cards capped at 400px wide, as many per row as fit
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "repeat(2, 1fr)",
+              md: "repeat(auto-fill, minmax(320px, 400px))",
+            },
             gap: { xs: 2.5, md: 3 },
             alignItems: "start",
           }}
@@ -916,11 +982,26 @@ function PurchasedTicketsView({
           <Box sx={{ color: "#34C759", mb: 1 }}>
             <Icon icon="ph:check-circle-fill" width={44} />
           </Box>
-          <Box sx={{ fontFamily: tokens.font.serif, fontStyle: "italic", fontSize: { xs: 20, md: 24 }, color: tokens.color.inkPrimary, mb: 0.5 }}>
+          <Box
+            sx={{
+              fontFamily: tokens.font.serif,
+              fontStyle: "italic",
+              fontSize: { xs: 20, md: 24 },
+              color: tokens.color.inkPrimary,
+              mb: 0.5,
+            }}
+          >
             {message || "You're all set."}
           </Box>
-          <Box sx={{ fontFamily: tokens.font.sans, fontSize: 14, color: tokens.color.inkSecondary }}>
-            Your {count === 1 ? "ticket has" : "tickets have"} been sent to {email}. Check your inbox.
+          <Box
+            sx={{
+              fontFamily: tokens.font.sans,
+              fontSize: 14,
+              color: tokens.color.inkSecondary,
+            }}
+          >
+            Your {count === 1 ? "ticket has" : "tickets have"} been sent to{" "}
+            {email}. Check your inbox.
           </Box>
         </Box>
       )}
@@ -993,7 +1074,8 @@ function StateCard({
           py: 1.25,
           borderRadius: 999,
           cursor: "pointer",
-          transition: "background 200ms ease, color 200ms ease, filter 200ms ease",
+          transition:
+            "background 200ms ease, color 200ms ease, filter 200ms ease",
           "&:hover": filled
             ? { filter: "brightness(1.05)" }
             : { background: accent, color: "#FFFFFF" },

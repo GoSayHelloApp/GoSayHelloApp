@@ -101,6 +101,8 @@ export function useNearbyEvents(
 
     return () => {
       cancelled = true;
+      // let the next run fetch again (React StrictMode re-runs effects in dev)
+      lastKey.current = "";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled]);

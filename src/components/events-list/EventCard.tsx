@@ -2,11 +2,8 @@ import { useEffect, useState } from "react";
 import { Avatar, AvatarGroup, Box } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
-import { tokens } from "../../pages/events/invitation/tokens";
-import {
-  useColorExtraction,
-  withAlpha,
-} from "../../pages/events/invitation/useColorExtraction";
+import { listTokens as tokens } from "../../pages/events/listTokens";
+import { withAlpha } from "../../pages/events/invitation/useColorExtraction";
 import type { NearbyEvent } from "../../models/responseModels/nearbyEvents";
 import { formatEventCardDateTime } from "../../utils/dateTimeFormatter";
 import OpenApp from "../events/OpenApp";
@@ -24,7 +21,7 @@ export interface EventCardProps {
 
 export function EventCard({ event }: EventCardProps) {
   const navigate = useNavigate();
-  const accent = useColorExtraction(event.image);
+  const accent: string = tokens.color.brandOrange; // website orange on every card
   const [imgLoaded, setImgLoaded] = useState(false);
   const [showMixer, setShowMixer] = useState(false);
   useEffect(() => prefetchEventLink(event.id), [event.id]);
@@ -118,7 +115,7 @@ export function EventCard({ event }: EventCardProps) {
       <Box
         sx={{
           position: "relative",
-          aspectRatio: "16 / 10",
+          aspectRatio: { xs: "16 / 9", md: "16 / 10" },
           overflow: "hidden",
           background: withAlpha(accent, 0.06),
         }}
@@ -269,10 +266,10 @@ export function EventCard({ event }: EventCardProps) {
       {/* Content */}
       <Box
         sx={{
-          p: { xs: 2, md: 2.5 },
+          p: { xs: 1.75, md: 2.5 },
           display: "flex",
           flexDirection: "column",
-          gap: 1.5,
+          gap: { xs: 1.1, md: 1.5 },
           flex: 1,
         }}
       >
@@ -429,6 +426,8 @@ export function EventCard({ event }: EventCardProps) {
                   borderColor: tokens.color.raised,
                   borderWidth: 2,
                 },
+                // dark placeholder behind guest photos while they load (theme default is light peach)
+                "& .MuiAvatar-root.MuiAvatarGroup-avatar:has(img)": { bgcolor: tokens.color.iosFieldBg },
               }}
             >
               {attendees.slice(0, 4).map((a) => (
@@ -454,7 +453,7 @@ export function EventCard({ event }: EventCardProps) {
         <Box
           sx={{
             mt: "auto",
-            pt: 2,
+            pt: { xs: 1.5, md: 2 },
             display: "flex",
             gap: 1,
             alignItems: "stretch",
@@ -478,7 +477,7 @@ export function EventCard({ event }: EventCardProps) {
               px: { xs: 1.5, md: 2 },
               py: 1.25,
               borderRadius: `${tokens.radius.xl}px`,
-              background: accent,
+              background: tokens.brandGrad,
               color: "#FFFFFF",
               fontFamily: tokens.font.sans,
               fontSize: { xs: 12, md: 13 },
@@ -557,6 +556,7 @@ export function EventCard({ event }: EventCardProps) {
       </Box>
     </Box>
     <OpenApp
+      dark
       eventId={event.id}
       openApp={showMixer}
       setOpenApp={setShowMixer}

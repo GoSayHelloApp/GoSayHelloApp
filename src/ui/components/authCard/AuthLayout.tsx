@@ -2,7 +2,17 @@ import React, { type ReactNode } from "react";
 import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import {
+  listTokens as tokens,
+  useDarkCanvas,
+  pageContainerSx,
+} from "../../../pages/events/listTokens";
+import {
+  HeaderLogo,
+  HeaderOpenAppButton,
+  headerBarSx,
+} from "../../../components/events/PublicHeader";
+import { openGoSayHelloApp } from "../../../utils/openApp";
 import { withAlpha } from "../../../pages/events/invitation/useColorExtraction";
 
 interface Props {
@@ -13,12 +23,13 @@ interface Props {
 
 /**
  * Page shell for the auth screen.
- * - Warm paper canvas with ambient orange wash + monogram watermark
- * - Thin top bar (brand + "All events" back link)
+ * - Dark website canvas with ambient orange wash + monogram watermark
+ * - The website header bar (logo, "All events" back link, Open app)
  * - Editorial column on desktop / compressed header on mobile
  * - Floating paper card on the right (children)
  */
 export default function AuthLayout({ headline, body, children }: Props) {
+  useDarkCanvas();
   const navigate = useNavigate();
   const accent = tokens.color.brandOrange;
 
@@ -30,7 +41,7 @@ export default function AuthLayout({ headline, body, children }: Props) {
         background: tokens.color.paper,
         color: tokens.color.inkPrimary,
         fontFamily: tokens.font.sans,
-        overflowX: "hidden",
+        overflowX: "clip",
       }}
     >
       {/* Ambient orange wash (top-right) */}
@@ -44,43 +55,20 @@ export default function AuthLayout({ headline, body, children }: Props) {
           height: 640,
           background: `radial-gradient(60% 80% at 80% 15%, ${withAlpha(
             accent,
-            0.14
+            0.14,
           )} 0%, ${withAlpha(accent, 0)} 70%), linear-gradient(180deg, ${withAlpha(
             accent,
-            0.04
+            0.04,
           )} 0%, ${tokens.color.paper} 100%)`,
           pointerEvents: "none",
           zIndex: 0,
         }}
       />
-      {/* Subtle paper noise texture */}
-      <Box
-        aria-hidden
-        sx={{
-          position: "absolute",
-          inset: 0,
-          pointerEvents: "none",
-          opacity: 0.04,
-          backgroundImage:
-            "radial-gradient(circle at 1px 1px, rgba(20,19,26,0.6) 1px, transparent 0)",
-          backgroundSize: "4px 4px",
-          zIndex: 0,
-        }}
-      />
-
       {/* Top bar */}
-      <Box
-        sx={{
-          position: "relative",
-          zIndex: 2,
-          borderBottom: `1px solid ${tokens.color.line}`,
-        }}
-      >
+      <Box sx={headerBarSx}>
         <Box
           sx={{
-            maxWidth: 1200,
-            mx: "auto",
-            px: { xs: 2.5, sm: 5, md: 8 },
+            ...pageContainerSx,
             py: { xs: 1.5, md: 2 },
             display: "flex",
             alignItems: "center",
@@ -98,94 +86,84 @@ export default function AuthLayout({ headline, body, children }: Props) {
               textDecoration: "none",
             }}
           >
-            <Box
-              component="img"
-              src="/images/gosayhello-hand.png"
-              alt=""
-              sx={{
-                width: { xs: 28, md: 32 },
-                height: { xs: 28, md: 32 },
-                borderRadius: "50%",
-                display: "block",
-              }}
-            />
-            <Box
-              sx={{
-                fontFamily: tokens.font.serif,
-                fontSize: { xs: 18, md: 22 },
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-                lineHeight: 1,
-                color: tokens.color.inkPrimary,
-              }}
-            >
-              GoSay
-              <Box component="span" sx={{ color: accent }}>
-                HELLO
-              </Box>
-            </Box>
+            <HeaderLogo />
           </Box>
 
           <Box
-            component="button"
-            type="button"
-            onClick={() => navigate("/events-list")}
             sx={{
-              appearance: "none",
-              background: "transparent",
-              border: "none",
-              cursor: "pointer",
-              display: "inline-flex",
+              display: "flex",
               alignItems: "center",
-              gap: 0.5,
-              px: 1.25,
-              py: 1,
-              color: tokens.color.inkPrimary,
-              fontFamily: tokens.font.sans,
-              fontSize: { xs: 12, md: 13 },
-              fontWeight: 600,
-              letterSpacing: "0.01em",
-              position: "relative",
-              outline: "none",
-              WebkitTapHighlightColor: "transparent",
-              transition: `color 200ms ${tokens.motion.swift}`,
-              "& .back": {
-                display: "inline-flex",
-                transition: `transform 220ms ${tokens.motion.swift}`,
-              },
-              "&::after": {
-                content: '""',
-                position: "absolute",
-                left: "10px",
-                right: "10px",
-                bottom: "4px",
-                height: "2px",
-                background: accent,
-                transform: "scaleX(0)",
-                transformOrigin: "left",
-                transition: `transform 200ms ${tokens.motion.swift}`,
-                pointerEvents: "none",
-              },
-              "&:hover, &:focus-visible": {
-                color: accent,
-              },
-              "&:hover .back, &:focus-visible .back": {
-                transform: "translateX(-3px)",
-              },
-              "&:hover::after, &:focus-visible::after": {
-                transform: "scaleX(1)",
-              },
+              gap: { xs: 1, md: 1.5 },
             }}
           >
-            <Box component="span" className="back">
-              <Icon icon="ph:arrow-left-bold" width={12} />
+            <Box
+              component="button"
+              type="button"
+              onClick={() => navigate("/events-list")}
+              sx={{
+                appearance: "none",
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 0.5,
+                px: 1.25,
+                py: 1,
+                color: tokens.color.inkPrimary,
+                fontFamily: tokens.font.sans,
+                fontSize: { xs: 12, md: 13 },
+                fontWeight: 600,
+                letterSpacing: "0.01em",
+                position: "relative",
+                outline: "none",
+                WebkitTapHighlightColor: "transparent",
+                transition: `color 200ms ${tokens.motion.swift}`,
+                "& .back": {
+                  display: "inline-flex",
+                  transition: `transform 220ms ${tokens.motion.swift}`,
+                },
+                "&::after": {
+                  content: '""',
+                  position: "absolute",
+                  left: "10px",
+                  right: "10px",
+                  bottom: "4px",
+                  height: "2px",
+                  background: accent,
+                  transform: "scaleX(0)",
+                  transformOrigin: "left",
+                  transition: `transform 200ms ${tokens.motion.swift}`,
+                  pointerEvents: "none",
+                },
+                "&:hover, &:focus-visible": {
+                  color: accent,
+                },
+                "&:hover .back, &:focus-visible .back": {
+                  transform: "translateX(-3px)",
+                },
+                "&:hover::after, &:focus-visible::after": {
+                  transform: "scaleX(1)",
+                },
+              }}
+            >
+              <Box component="span" className="back">
+                <Icon icon="ph:arrow-left-bold" width={12} />
+              </Box>
+              <Box
+                component="span"
+                sx={{ display: { xs: "none", sm: "inline" } }}
+              >
+                All events
+              </Box>
+              <Box
+                component="span"
+                sx={{ display: { xs: "inline", sm: "none" } }}
+              >
+                Events
+              </Box>
             </Box>
-            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
-              All events
-            </Box>
-            <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
-              Events
-            </Box>
+            <HeaderOpenAppButton onClick={() => openGoSayHelloApp()} />
           </Box>
         </Box>
       </Box>
@@ -195,9 +173,7 @@ export default function AuthLayout({ headline, body, children }: Props) {
         sx={{
           position: "relative",
           zIndex: 1,
-          maxWidth: 1200,
-          mx: "auto",
-          px: { xs: 2.5, sm: 5, md: 8 },
+          ...pageContainerSx,
           py: { xs: 4, sm: 6, md: 8 },
           minHeight: { md: "calc(100vh - 80px)" },
           display: "grid",
@@ -354,7 +330,7 @@ export default function AuthLayout({ headline, body, children }: Props) {
               fontSize: { md: 260, lg: 320 },
               lineHeight: 1,
               letterSpacing: "-0.05em",
-              color: withAlpha(accent, 0.05),
+              color: withAlpha(accent, 0.06),
               userSelect: "none",
               pointerEvents: "none",
               zIndex: -1,
@@ -370,12 +346,12 @@ export default function AuthLayout({ headline, body, children }: Props) {
             position: "relative",
             justifySelf: { xs: "center", md: "end" },
             width: "100%",
-            maxWidth: 440,
+            maxWidth: { xs: 480, md: 520, lg: 580 },
             background: tokens.color.raised,
             border: `1px solid ${tokens.color.line}`,
             borderRadius: `${tokens.radius.xl}px`,
-            boxShadow: `0 1px 0 rgba(255,255,255,0.7) inset, 0 2px 6px rgba(20,19,26,0.04), 0 12px 28px rgba(20,19,26,0.08), 0 32px 64px rgba(20,19,26,0.12), 0 0 0 1px ${withAlpha(accent, 0.04)}`,
-            p: { xs: 2.5, sm: 3.5, md: 4 },
+            boxShadow: `${tokens.shadow.poster}, 0 0 0 1px ${withAlpha(accent, 0.06)}`,
+            p: { xs: 2.5, sm: 3.5, md: 4.5, lg: 5 },
             opacity: 0,
             transform: "translateY(16px)",
             animation: `authCardIn 700ms ${tokens.motion.settle} 100ms forwards`,

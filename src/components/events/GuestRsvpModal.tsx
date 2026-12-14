@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, CircularProgress, Fade, IconButton, InputBase, Modal, Typography } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { tokens } from "../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../pages/events/listTokens";
 import { withAlpha } from "../../pages/events/invitation/useColorExtraction";
 import { isIOSDevice } from "../../utils/ticketDownload";
 import { trackEventTraffic } from "../../services/events/eventTrafficApi";
@@ -33,14 +33,20 @@ const fieldSx = (accent: string) => ({
   height: 52,
   px: 2,
   borderRadius: "14px",
-  background: "#FFFFFF",
-  border: "1.5px solid rgba(20, 19, 26, 0.14)",
-  boxShadow: "0 1px 2px rgba(20,19,26,0.04)",
+  background: tokens.color.iosFieldBg,
+  border: "1.5px solid rgba(255, 255, 255, 0.12)",
+  boxShadow: "none",
   fontFamily: tokens.font.sans,
   fontSize: 16, // ≥16px: no iOS zoom on focus
   color: tokens.color.inkPrimary,
   transition: "border-color 150ms ease, box-shadow 150ms ease",
   "& input::placeholder": { color: tokens.color.inkMuted, opacity: 1 },
+  // browser autofill would paint the field white on the dark popup
+  "& input:-webkit-autofill": {
+    WebkitBoxShadow: `0 0 0 1000px ${tokens.color.iosFieldBg} inset`,
+    WebkitTextFillColor: tokens.color.inkPrimary,
+    caretColor: tokens.color.inkPrimary,
+  },
   "&.Mui-focused": {
     borderColor: accent,
     boxShadow: `0 0 0 4px ${withAlpha(accent, 0.18)}`,
@@ -178,7 +184,7 @@ const GuestRsvpModal: React.FC<GuestRsvpModalProps> = ({
         fontFamily: tokens.font.sans,
         fontSize: 15,
         fontWeight: 700,
-        background: accent,
+        background: tokens.brandGrad,
         opacity: disabled ? 0.5 : 1,
         display: "inline-flex",
         alignItems: "center",
@@ -205,7 +211,7 @@ const GuestRsvpModal: React.FC<GuestRsvpModalProps> = ({
       slotProps={{
         backdrop: {
           sx: {
-            backgroundColor: "rgba(20, 19, 26, 0.55)",
+            backgroundColor: "rgba(0, 0, 0, 0.65)",
             backdropFilter: "blur(8px)",
             WebkitBackdropFilter: "blur(8px)",
           },
@@ -219,11 +225,12 @@ const GuestRsvpModal: React.FC<GuestRsvpModalProps> = ({
             position: "relative",
             width: "100%",
             maxWidth: 420,
-            background: tokens.color.paper,
+            background: tokens.color.raised,
             borderRadius: `${tokens.radius.xl}px`,
             overflow: "hidden",
             outline: "none",
-            boxShadow: "0 24px 48px rgba(20,19,26,0.35)",
+            boxShadow: "0 24px 48px rgba(0,0,0,0.6)",
+            border: "1px solid rgba(255,255,255,0.10)",
           }}
         >
           <IconButton
@@ -237,7 +244,7 @@ const GuestRsvpModal: React.FC<GuestRsvpModalProps> = ({
               width: 34,
               height: 34,
               color: tokens.color.inkSecondary,
-              background: "rgba(255,255,255,0.7)",
+              background: "rgba(255,255,255,0.06)",
               border: `1px solid ${tokens.color.line}`,
             }}
           >
@@ -381,6 +388,7 @@ const GuestRsvpModal: React.FC<GuestRsvpModalProps> = ({
                       height: 52,
                       borderRadius: 999,
                       background: "#000000",
+                      border: "1px solid rgba(255,255,255,0.25)",
                       color: "#FFFFFF",
                       textDecoration: "none",
                       display: "inline-flex",
@@ -408,7 +416,7 @@ const GuestRsvpModal: React.FC<GuestRsvpModalProps> = ({
                     height: 48,
                     borderRadius: 999,
                     border: `1px solid ${tokens.color.line}`,
-                    background: "#FFFFFF",
+                    background: "rgba(255,255,255,0.06)",
                     color: tokens.color.inkPrimary,
                     textDecoration: "none",
                     display: "inline-flex",
@@ -450,7 +458,7 @@ const subSx = {
 const errorSx = {
   fontFamily: tokens.font.sans,
   fontSize: 13,
-  color: "#C62828",
+  color: "#FF8A80",
   width: "100%",
 };
 

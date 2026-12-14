@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Box } from "@mui/material";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../../pages/events/listTokens";
 
 /**
  * Inline single-line cycling tagline for the auth card — matches the iOS

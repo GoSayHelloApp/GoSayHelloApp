@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, CircularProgress } from "@mui/material";
-import { tokens } from "../tokens";
+import { listTokens as tokens } from "../../listTokens";
 
 // Pull-to-refresh indicator: a small spinner that follows the pull and spins while refreshing.
 export const PullSpinner: React.FC<{ pull: number; refreshing: boolean }> = ({ pull, refreshing }) => {
@@ -26,7 +26,7 @@ export const PullSpinner: React.FC<{ pull: number; refreshing: boolean }> = ({ p
           mt: 1,
           p: 0.75,
           borderRadius: "50%",
-          background: "rgba(255,255,255,0.92)",
+          background: "rgba(30,24,20,0.92)",
           boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
           display: "flex",
         }}

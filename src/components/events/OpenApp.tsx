@@ -1,7 +1,8 @@
 import { Box, Fade, IconButton, Modal, Typography } from "@mui/material";
 import React from "react";
 import { Icon } from "@iconify/react";
-import { tokens } from "../../pages/events/invitation/tokens";
+import { tokens as lightTokens } from "../../pages/events/invitation/tokens";
+import { listTokens } from "../../pages/events/listTokens";
 import logo from "../../assets/gosayhello_logo.svg";
 import { openGoSayHelloApp } from "../../utils/openApp";
 
@@ -10,6 +11,8 @@ interface OpenAppProps {
   openApp: boolean;
   setOpenApp: (v: boolean) => void;
   text: string;
+  /** Dark popup with the website orange (public event pages). Default: light, as in the logged-in app. */
+  dark?: boolean;
 }
 
 const OpenApp: React.FC<OpenAppProps> = ({
@@ -17,7 +20,9 @@ const OpenApp: React.FC<OpenAppProps> = ({
   openApp,
   setOpenApp,
   text,
+  dark = false,
 }) => {
+  const tokens = dark ? listTokens : lightTokens;
   const handleMobileRedirection = () => openGoSayHelloApp(eventId);
 
   return (
@@ -28,7 +33,7 @@ const OpenApp: React.FC<OpenAppProps> = ({
       slotProps={{
         backdrop: {
           sx: {
-            backgroundColor: "rgba(20, 19, 26, 0.55)",
+            backgroundColor: dark ? "rgba(0, 0, 0, 0.65)" : "rgba(20, 19, 26, 0.55)",
             backdropFilter: "blur(8px)",
             WebkitBackdropFilter: "blur(8px)",
           },
@@ -47,12 +52,14 @@ const OpenApp: React.FC<OpenAppProps> = ({
             position: "relative",
             width: "100%",
             maxWidth: 420,
-            background: tokens.color.paper,
+            background: dark ? tokens.color.raised : tokens.color.paper,
+            border: dark ? "1px solid rgba(255,255,255,0.10)" : undefined,
             borderRadius: `${tokens.radius.xl}px`,
             overflow: "hidden",
             outline: "none",
-            boxShadow:
-              "0 24px 48px rgba(20,19,26,0.35), 0 1px 0 rgba(255,255,255,0.9) inset",
+            boxShadow: dark
+              ? "0 24px 48px rgba(0,0,0,0.6)"
+              : "0 24px 48px rgba(20,19,26,0.35), 0 1px 0 rgba(255,255,255,0.9) inset",
             // Warm ambient glow behind the logo — signals the brand mood
             // without the modal itself needing to be dark.
             "&::before": {
@@ -82,11 +89,11 @@ const OpenApp: React.FC<OpenAppProps> = ({
               width: 34,
               height: 34,
               color: tokens.color.inkSecondary,
-              background: "rgba(255,255,255,0.7)",
+              background: dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.7)",
               backdropFilter: "blur(6px)",
               border: `1px solid ${tokens.color.line}`,
               "&:hover": {
-                background: "#FFFFFF",
+                background: dark ? "rgba(255,255,255,0.14)" : "#FFFFFF",
                 color: tokens.color.inkPrimary,
               },
             }}
@@ -171,7 +178,7 @@ const OpenApp: React.FC<OpenAppProps> = ({
                 fontWeight: 700,
                 letterSpacing: "0.06em",
                 textTransform: "uppercase",
-                background: "#DD8343",
+                background: dark ? listTokens.brandGrad : "#DD8343",
                 boxShadow:
                   "0 1px 0 rgba(255,255,255,0.3) inset, 0 -2px 0 rgba(0,0,0,0.12) inset, 0 14px 32px rgba(221,131,67,0.45)",
                 transition: `transform 200ms ${tokens.motion.swift}, box-shadow 200ms ${tokens.motion.swift}`,

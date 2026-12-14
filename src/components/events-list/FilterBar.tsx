@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, MenuItem, Select, Switch } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { tokens } from "../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../pages/events/listTokens";
 import { withAlpha } from "../../pages/events/invitation/useColorExtraction";
 
 const MONTHS = [
@@ -43,6 +43,25 @@ export function FilterBar({ value, onChange, resultCount, locationLabel }: Props
     setSearchDraft(value.search);
   }, [value.search]);
 
+  // See-through at rest so the hero glow shows; solid only once pinned over the cards.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const el = barRef.current;
+      if (!el) return;
+      const pinTop = parseFloat(getComputedStyle(el).top) || 0;
+      setStuck(el.getBoundingClientRect().top <= pinTop + 0.5 && window.scrollY > 0);
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, []);
+
   const commitSearch = () => {
     if (searchDraft === value.search) return;
     update({ search: searchDraft });
@@ -50,21 +69,25 @@ export function FilterBar({ value, onChange, resultCount, locationLabel }: Props
 
   return (
     <Box
+      ref={barRef}
       sx={{
         position: "sticky",
-        top: 0,
+        // pin just under the sticky site header (56px phones, 68px desktop)
+        top: { xs: 56, md: 68 },
         zIndex: 5,
-        background: `${tokens.color.paper}E6`,
-        backdropFilter: "blur(12px)",
+        background: stuck ? `${tokens.color.paper}E6` : "transparent",
+        backdropFilter: stuck ? "blur(12px)" : "none",
+        transition: "background 200ms ease",
         borderBottom: `1px solid ${tokens.color.line}`,
-        py: { xs: 1.5, md: 2 },
+        py: { xs: 1.25, md: 1.5 },
       }}
     >
       <Box
         sx={{
           display: "grid",
           gridTemplateColumns: {
-            xs: "1fr",
+            // phones: search on its own row, then month + Free only side by side
+            xs: "minmax(0, 1fr) auto",
             sm: "1fr auto",
             md: "minmax(0, 1fr) auto auto",
           },
@@ -78,6 +101,7 @@ export function FilterBar({ value, onChange, resultCount, locationLabel }: Props
             position: "relative",
             display: "flex",
             alignItems: "center",
+            gridColumn: { xs: "1 / -1", sm: "auto" },
           }}
         >
           <Box
@@ -193,13 +217,15 @@ export function FilterBar({ value, onChange, resultCount, locationLabel }: Props
             },
           }}
           sx={{
-            minWidth: { xs: "100%", sm: 160 },
+            minWidth: { xs: 0, sm: 160 },
             fontFamily: tokens.font.sans,
             // Match search input — 16px on mobile to avoid iOS zoom-on-focus
             fontSize: { xs: 16, sm: 14 },
             fontWeight: 600,
+            color: tokens.color.inkPrimary,
             background: tokens.color.raised,
             borderRadius: 999,
+            "& .MuiSelect-icon": { color: tokens.color.inkSecondary },
             "& .MuiSelect-select": {
               py: { xs: 1.25, sm: 1 },
               pl: 2.25,
@@ -287,6 +313,7 @@ export function FilterBar({ value, onChange, resultCount, locationLabel }: Props
             onChange={(_, checked) => update({ freeOnly: checked })}
             sx={{
               "& .MuiSwitch-thumb": { boxShadow: "0 1px 3px rgba(0,0,0,0.18)" },
+              "& .MuiSwitch-track": { backgroundColor: "rgba(255,255,255,0.35)", opacity: 1 },
               "& .MuiSwitch-switchBase.Mui-checked": {
                 color: "#FFFFFF",
               },
@@ -303,7 +330,7 @@ export function FilterBar({ value, onChange, resultCount, locationLabel }: Props
       {typeof resultCount === "number" && (
         <Box
           sx={{
-            mt: { xs: 1.25, md: 1.5 },
+            mt: { xs: 1, md: 1.25 },
             fontFamily: tokens.font.sans,
             fontSize: 13,
             color: tokens.color.inkSecondary,

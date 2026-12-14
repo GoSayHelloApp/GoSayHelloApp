@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { Box, CircularProgress, Menu, MenuItem } from "@mui/material";
 import { Icon } from "@iconify/react";
 import type { GalleryPost } from "../../../../models/responseModels/galleries";
-import { tokens } from "../tokens";
+import { listTokens as tokens } from "../../listTokens";
 import { isMobileDevice } from "../../../../utils/isMobile";
 
 // Faithful web replica of the iOS GalleryPostCell: white rounded card with a soft shadow,
@@ -121,9 +121,9 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
         width: "100%",
         maxWidth: 520,
         mx: "auto",
-        background: "#fff",
+        background: tokens.color.raised,
         borderRadius: "20px",
-        boxShadow: "0 6px 14px rgba(20,19,26,0.08)",
+        boxShadow: "0 6px 14px rgba(0,0,0,0.35)",
         overflow: "hidden",
       }}
     >
@@ -134,8 +134,8 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
             width: 36,
             height: 36,
             borderRadius: "50%",
-            border: "1.5px solid #EBEBEB",
-            background: "#E6E5E8",
+            border: "1.5px solid rgba(255,255,255,0.14)",
+            background: "#2A231E",
             overflow: "hidden",
             flexShrink: 0,
             display: "flex",
@@ -146,7 +146,7 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
           {post.uploader_image ? (
             <Box component="img" src={post.uploader_image} alt="" sx={{ width: "100%", height: "100%", objectFit: "cover" }} />
           ) : (
-            <Icon icon="mdi:account-circle" width={38} height={38} color="#BFBEC4" />
+            <Icon icon="mdi:account-circle" width={38} height={38} color="rgba(255,255,255,0.5)" />
           )}
         </Box>
 
@@ -156,7 +156,7 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
               fontFamily: tokens.font.sans,
               fontWeight: 700,
               fontSize: 14,
-              color: "#1F1E24",
+              color: tokens.color.inkPrimary,
               lineHeight: 1.2,
               whiteSpace: "nowrap",
               overflow: "hidden",
@@ -165,7 +165,7 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
           >
             {post.uploader_name || "Guest"}
           </Box>
-          <Box sx={{ fontFamily: tokens.font.sans, fontWeight: 400, fontSize: 11.5, color: "#8C8A93", mt: "1px" }}>
+          <Box sx={{ fontFamily: tokens.font.sans, fontWeight: 400, fontSize: 11.5, color: tokens.color.inkSecondary, mt: "1px" }}>
             {formatTime(post.reviewed_at || post.created_at)}
           </Box>
         </Box>
@@ -263,7 +263,7 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
             overflowX: "auto",
             scrollSnapType: "x mandatory",
             borderRadius: "16px",
-            background: "#F0EFF1",
+            background: "#2A231E",
             height: 480,
             scrollbarWidth: "none",
             "&::-webkit-scrollbar": { display: "none" },
@@ -388,7 +388,7 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
               fontFamily: tokens.font.sans,
               fontWeight: 500,
               fontSize: 14,
-              color: "#1F1E24",
+              color: tokens.color.inkPrimary,
               lineHeight: 1.4,
               whiteSpace: "pre-wrap",
               display: "-webkit-box",
@@ -412,7 +412,7 @@ const GalleryPostCard: React.FC<GalleryPostCardProps> = ({ post, onToast, onSave
                 fontFamily: tokens.font.sans,
                 fontWeight: 600,
                 fontSize: 13,
-                color: "#737079",
+                color: tokens.color.inkSecondary,
               }}
             >
               {expanded ? "See less" : "See more"}

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../../pages/events/listTokens";
 import AuthTextField, { type AuthTextFieldProps } from "./TextField";
 
 type Props = Omit<AuthTextFieldProps, "type" | "endAdornment">;

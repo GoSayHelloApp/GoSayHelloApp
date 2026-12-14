@@ -4,7 +4,7 @@ import { Icon } from "@iconify/react";
 import { useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { useGetPublicGalleryQuery } from "../../services/events/galleryApi";
 import type { GalleryPost, PublicGalleryResponse } from "../../models/responseModels/galleries";
-import { tokens } from "./invitation/tokens";
+import { listTokens as tokens, useDarkCanvas, pageContainerSx } from "./listTokens";
 import { withAlpha } from "./invitation/useColorExtraction";
 import PublicHeader from "../../components/events/PublicHeader";
 import OpenApp from "../../components/events/OpenApp";
@@ -14,9 +14,10 @@ import { usePullToRefresh } from "./invitation/gallery/usePullToRefresh";
 import { PullSpinner } from "./invitation/gallery/PullSpinner";
 
 // Public gallery detail page (its own URL): /event-details/:eventId/gallery/:galleryId
-// Same header as the event page (logo + back + Open app). Photo/cover galleries render as a
+// Same header as the event page (logo + back + Join Us / Login + Open app). Photo/cover galleries render as a
 // card feed; video galleries as a one-card-per-screen reel.
 const GalleryDetailPage = () => {
+  useDarkCanvas();
   const { eventId, galleryId } = useParams<{ eventId: string; galleryId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -189,8 +190,8 @@ const GalleryDetailPage = () => {
         <PublicHeader
           accent={accent}
           onBack={goBack}
-          backLabel="Back"
           onOpenApp={() => promptOpenApp("Open the GoSayHELLO app to continue.")}
+          backLabel="Back"
         />
       </Box>
 
@@ -200,10 +201,7 @@ const GalleryDetailPage = () => {
           flexShrink: 0,
           position: "relative",
           zIndex: 2,
-          maxWidth: tokens.page.maxWidth,
-          width: "100%",
-          mx: "auto",
-          px: { xs: 2.5, sm: 5, md: 8 },
+          ...pageContainerSx,
           pt: { xs: 2, md: 3 },
           pb: { xs: 1.5, md: 2 },
         }}
@@ -443,9 +441,7 @@ const GalleryDetailPage = () => {
           right: 0,
           bottom: { xs: 24, md: 32 },
           zIndex: 6,
-          maxWidth: tokens.page.maxWidth,
-          mx: "auto",
-          px: { xs: 2.5, sm: 5, md: 8 },
+          ...pageContainerSx,
           display: "flex",
           justifyContent: "flex-end",
           pointerEvents: "none",
@@ -481,7 +477,7 @@ const GalleryDetailPage = () => {
         </Box>
       </Box>
 
-      <OpenApp eventId={eventId} openApp={openApp} setOpenApp={setOpenApp} text={openAppText} />
+      <OpenApp dark eventId={eventId} openApp={openApp} setOpenApp={setOpenApp} text={openAppText} />
     </Box>
   );
 };

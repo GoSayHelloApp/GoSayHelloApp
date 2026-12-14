@@ -9,8 +9,9 @@ import OpenApp from "../../components/events/OpenApp";
 import GuestRsvpModal from "../../components/events/GuestRsvpModal";
 import { detectSource, trackEventTraffic } from "../../services/events/eventTrafficApi";
 import EventFooter from "../../components/events/eventFooter";
-import { tokens } from "./invitation/tokens";
-import { useColorExtraction, withAlpha } from "./invitation/useColorExtraction";
+import { listTokens as tokens, useDarkCanvas, pageContainerSx } from "./listTokens";
+import { HeaderJoinButton, HeaderLogo, HeaderOpenAppButton, headerBarSx } from "../../components/events/PublicHeader";
+import { withAlpha } from "./invitation/useColorExtraction";
 import { applyIosTimeConversion } from "../../utils/dateTimeFormatter";
 import { useTicketAvailability } from "../../hooks/useTicketAvailability";
 import {
@@ -34,6 +35,7 @@ import { openGoSayHelloApp } from "../../utils/openApp";
 import { eventShareUrlFrom, useEventLinkSettings } from "../../services/events/eventLinkApi";
 
 const PublicEventDetails = () => {
+  useDarkCanvas();
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -101,7 +103,7 @@ const PublicEventDetails = () => {
   const [modalText, setModalText] = useState("");
   const [showStickyCta, setShowStickyCta] = useState(false);
 
-  const accent = useColorExtraction(eventDetails?.event_image);
+  const accent: string = tokens.color.brandOrange; // website orange on every event
 
   // Always start at the top of the page when entering / switching events
   useEffect(() => {
@@ -239,6 +241,59 @@ const PublicEventDetails = () => {
   const sectionNumeral = sectionPresent.map((present) => (present ? romans[romanIdx++] : ""));
   const [galleryNum, aboutNum, guestNum, wayfindingNum, continueNum] = sectionNumeral;
 
+  // Organizer + ticket/RSVP buttons: under the poster on phones, in the info column on desktop.
+  const organizerAndActions = (
+    <>
+      <Reveal delay={420} duration={500}>
+        <OrganizerCredit
+          name={eventDetails.user_name}
+          avatar={eventDetails.user_profile_image}
+          accent={accent}
+        />
+      </Reveal>
+      <Reveal delay={680} duration={500}>
+        <Box
+          sx={{
+            pt: 0.5,
+            display: "flex",
+            flexWrap: "nowrap",
+            gap: 1.25,
+            alignItems: "center",
+          }}
+        >
+          {!isPast && hasTickets === true && (
+            <RsvpButton
+              label="Get Tickets"
+              icon="ph:ticket-fill"
+              size="md"
+              variant="dark"
+              accent={accent}
+              onClick={goToTickets}
+            />
+          )}
+          <RsvpButton
+            label={isPast ? "Explore more events" : "RSVP"}
+            size="md"
+            accent={accent}
+            onClick={() =>
+              isPast
+                ? handleMobileRedirection()
+                : openGuestRsvp()
+            }
+          />
+          {!isPast && isBingoEnabled && (
+            <RsvpButton
+              label="Mixer"
+              size="md"
+              accent={accent}
+              onClick={() => openWithMessage("Open the app to play Mixer")}
+            />
+          )}
+        </Box>
+      </Reveal>
+    </>
+  );
+
   return (
     <Box
       sx={{
@@ -248,7 +303,7 @@ const PublicEventDetails = () => {
         color: tokens.color.inkPrimary,
         fontFamily: tokens.font.sans,
         filter: isPast ? "saturate(0.6)" : "none",
-        overflowX: "hidden",
+        overflowX: "clip",
       }}
     >
       {/* Ambient accent wash */}
@@ -274,22 +329,16 @@ const PublicEventDetails = () => {
 
       {/* Top bar */}
       <Box
-        sx={{
-          position: "relative",
-          zIndex: 2,
-          borderBottom: `1px solid ${tokens.color.line}`,
-        }}
+        sx={headerBarSx}
       >
         <Box
           sx={{
-            maxWidth: tokens.page.maxWidth,
-            mx: "auto",
-            px: { xs: 2.5, sm: 5, md: 8 },
+            ...pageContainerSx,
             py: { xs: 1.5, md: 2 },
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 2,
+            gap: { xs: 1, sm: 2 },
           }}
         >
           <Box
@@ -302,45 +351,21 @@ const PublicEventDetails = () => {
               textDecoration: "none",
             }}
           >
-            <Box
-              component="img"
-              src="/images/gosayhello-hand.png"
-              alt=""
-              sx={{
-                width: { xs: 28, md: 32 },
-                height: { xs: 28, md: 32 },
-                borderRadius: "50%",
-                display: "block",
-              }}
-            />
-            <Box
-              sx={{
-                fontFamily: tokens.font.serif,
-                fontSize: { xs: 18, md: 22 },
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-                lineHeight: 1,
-                color: tokens.color.inkPrimary,
-              }}
-            >
-              GoSay
-              <Box component="span" sx={{ color: tokens.color.brandOrange }}>
-                HELLO
-              </Box>
-            </Box>
+            <HeaderLogo />
           </Box>
 
           <Box
             sx={{
               display: "flex",
               alignItems: "center",
-              gap: { xs: 1, md: 1.5 },
+              gap: { xs: 0.75, md: 1.5 },
             }}
           >
             <Box
               component="button"
               type="button"
               onClick={goToEventsList}
+              aria-label="All events"
               sx={{
                 appearance: "none",
                 background: "transparent",
@@ -349,7 +374,8 @@ const PublicEventDetails = () => {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 0.5,
-                px: 1.25,
+                // phones: arrow only, so Login + Open app still fit
+                px: { xs: 0.5, sm: 1.25 },
                 py: 1,
                 color: tokens.color.inkPrimary,
                 fontFamily: tokens.font.sans,
@@ -388,78 +414,21 @@ const PublicEventDetails = () => {
                 },
               }}
             >
-              {cameFromList && (
-                <Box component="span" className="back">
-                  <Icon icon="ph:arrow-left-bold" width={12} />
-                </Box>
-              )}
+              <Box
+                component="span"
+                className="back"
+                sx={{ display: { xs: "inline-flex", sm: cameFromList ? "inline-flex" : "none" } }}
+              >
+                <Icon icon="ph:arrow-left-bold" width={16} />
+              </Box>
               <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
                 All events
               </Box>
-              <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
-                Events
-              </Box>
             </Box>
 
-            <Box
-              component="button"
-              type="button"
-              onClick={() => openWithMessage("Open the GoSayHELLO app to continue.")}
-              sx={{
-                appearance: "none",
-                border: "none",
-                cursor: "pointer",
-                display: "inline-flex",
-                whiteSpace: "nowrap",
-                alignItems: "center",
-                gap: 0.75,
-                px: { xs: 1.75, md: 2.25 },
-                py: { xs: 0.875, md: 1.125 },
-                borderRadius: 999,
-                background: accent,
-                color: "#FFFFFF",
-                fontFamily: tokens.font.sans,
-                fontSize: { xs: 11, md: 12.5 },
-                fontWeight: 700,
-                letterSpacing: "0.05em",
-                textTransform: "uppercase",
-                outline: "none",
-                WebkitTapHighlightColor: "transparent",
-                boxShadow: `0 4px 12px ${withAlpha(accent, 0.25)}`,
-                transition: `transform 200ms ${tokens.motion.swift}, box-shadow 200ms ${tokens.motion.swift}, filter 200ms ${tokens.motion.swift}`,
-                "& .chev": {
-                  transition: `transform 200ms ${tokens.motion.swift}`,
-                },
-                "&:hover": {
-                  transform: "translateY(-1px)",
-                  filter: "brightness(1.05)",
-                  boxShadow: `0 8px 20px ${withAlpha(accent, 0.35)}`,
-                },
-                "&:focus-visible": {
-                  boxShadow: `0 0 0 3px ${withAlpha("#FFFFFF", 0.6)}, 0 0 0 6px ${withAlpha(
-                    accent,
-                    0.45
-                  )}, 0 4px 12px ${withAlpha(accent, 0.25)}`,
-                },
-                "&:hover .chev": { transform: "translateX(2px)" },
-              }}
-            >
-            <Box
-              component="span"
-              sx={{ display: { xs: "none", sm: "inline" } }}
-            >
-              Open app
-            </Box>
-            <Box
-              component="span"
-              sx={{ display: { xs: "inline", sm: "none" } }}
-            >
-              Open app
-            </Box>
-            <Box component="span" className="chev" sx={{ display: "inline-flex" }}>
-              <Icon icon="ph:arrow-right-bold" width={12} />
-            </Box>
-          </Box>
+            <HeaderJoinButton />
+            <HeaderOpenAppButton onClick={() => openWithMessage("Open the GoSayHELLO app to continue.")} />
+
           </Box>
         </Box>
       </Box>
@@ -469,9 +438,7 @@ const PublicEventDetails = () => {
         sx={{
           position: "relative",
           zIndex: 1,
-          maxWidth: tokens.page.maxWidth,
-          mx: "auto",
-          px: { xs: 2.5, sm: 5, md: 8 },
+          ...pageContainerSx,
           pt: { xs: 2, sm: 3, md: 4 },
           pb: { xs: 14, sm: 6, md: 8 },
         }}
@@ -502,14 +469,14 @@ const PublicEventDetails = () => {
         <Box
           sx={{
             position: "relative",
-            mb: { xs: 4, md: 6 },
+            mb: { xs: 4, md: 5 },
           }}
         >
           <Box
             sx={{
               display: "grid",
               gridTemplateColumns: { xs: "1fr", md: "0.85fr 1.15fr" },
-              gap: { xs: 4, md: 6 },
+              gap: { xs: 3, md: 5 },
               alignItems: "stretch",
             }}
           >
@@ -518,7 +485,7 @@ const PublicEventDetails = () => {
               sx={{
                 display: "flex",
                 flexDirection: "column",
-                gap: { xs: 3, md: 3.5 },
+                gap: { xs: 2.5, md: 3 },
                 order: { xs: 1, md: 1 },
                 height: "100%",
               }}
@@ -580,53 +547,10 @@ const PublicEventDetails = () => {
                   Share
                 </Box>
               </Box>
-              <Reveal delay={420} duration={500}>
-                <OrganizerCredit
-                  name={eventDetails.user_name}
-                  avatar={eventDetails.user_profile_image}
-                  accent={accent}
-                />
-              </Reveal>
-              <Reveal delay={680} duration={500}>
-                <Box
-                  sx={{
-                    pt: 0.5,
-                    display: "flex",
-                    flexWrap: "nowrap",
-                    gap: 1.25,
-                    alignItems: "center",
-                  }}
-                >
-                  {!isPast && hasTickets === true && (
-                    <RsvpButton
-                      label="Get Tickets"
-                      icon="ph:ticket-fill"
-                      size="md"
-                      variant="dark"
-                      accent={accent}
-                      onClick={goToTickets}
-                    />
-                  )}
-                  <RsvpButton
-                    label={isPast ? "Explore more events" : "RSVP"}
-                    size="md"
-                    accent={accent}
-                    onClick={() =>
-                      isPast
-                        ? handleMobileRedirection()
-                        : openGuestRsvp()
-                    }
-                  />
-                  {!isPast && isBingoEnabled && (
-                    <RsvpButton
-                      label="Mixer"
-                      size="md"
-                      accent={accent}
-                      onClick={() => openWithMessage("Open the app to play Mixer")}
-                    />
-                  )}
-                </Box>
-              </Reveal>
+              {/* phones: organizer + buttons under the poster */}
+              <Box sx={{ display: { xs: "flex", md: "none" }, flexDirection: "column", gap: 2.5 }}>
+                {organizerAndActions}
+              </Box>
             </Box>
 
             {/* Right: editorial copy */}
@@ -634,7 +558,7 @@ const PublicEventDetails = () => {
               sx={{
                 display: "flex",
                 flexDirection: "column",
-                gap: { xs: 3, md: 3.5 },
+                gap: { xs: 2.5, md: 3 },
                 order: { xs: 2, md: 2 },
                 position: "relative",
                 zIndex: 2,
@@ -647,10 +571,6 @@ const PublicEventDetails = () => {
                   accent={accent}
                 />
               </Reveal>
-              {/* Mobile only: event gallery sits above the date card */}
-              <Box sx={{ display: { xs: "block", md: "none" } }}>
-                <EventGalleriesSection eventId={Number(eventId)} accent={accent} />
-              </Box>
               <Reveal delay={360} duration={500}>
                 <DateStamp
                   startDate={eventDetails.start_date}
@@ -684,6 +604,14 @@ const PublicEventDetails = () => {
                     />
                   </Reveal>
                 )}
+              {/* desktop: organizer + buttons in the info column, so both columns end together */}
+              <Box sx={{ display: { xs: "none", md: "flex" }, flexDirection: "column", gap: 3, mt: "auto" }}>
+                {organizerAndActions}
+              </Box>
+              {/* Mobile only: event gallery after the date, address and guests */}
+              <Box sx={{ display: { xs: "block", md: "none" } }}>
+                <EventGalleriesSection eventId={Number(eventId)} accent={accent} />
+              </Box>
             </Box>
           </Box>
         </Box>
@@ -693,11 +621,20 @@ const PublicEventDetails = () => {
           <EventGalleriesSection eventId={Number(eventId)} accent={accent} numeral={galleryNum} />
         </Box>
 
+        {/* About + Who's coming: stacked on phones, side by side on desktop */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", md: eventDetails.description ? "1fr 1fr" : "1fr" },
+            columnGap: 6,
+            alignItems: "start",
+          }}
+        >
         {/* About */}
         {eventDetails.description && (
-          <Box sx={{ mb: { xs: 8, md: 14 } }}>
+          <Box sx={{ mb: { xs: 5, md: 8 }, minWidth: 0 }}>
             <Reveal>
-              <Box sx={{ maxWidth: 880 }}>
+              <Box>
                 <SectionLabel
                   numeral={aboutNum}
                   title="About this evening"
@@ -713,9 +650,9 @@ const PublicEventDetails = () => {
         )}
 
         {/* Guest list */}
-        <Box sx={{ mb: { xs: 8, md: 14 } }}>
+        <Box sx={{ mb: { xs: 5, md: 8 }, minWidth: 0 }}>
           <Reveal>
-            <Box sx={{ maxWidth: 880 }}>
+            <Box>
               <SectionLabel
                 numeral={guestNum}
                 title="Who's coming"
@@ -732,12 +669,13 @@ const PublicEventDetails = () => {
             </Box>
           </Reveal>
         </Box>
+        </Box>
 
         {/* Wayfinding */}
         {eventDetails.d_lat && eventDetails.d_long && (
-          <Box sx={{ mb: { xs: 8, md: 14 } }}>
+          <Box sx={{ mb: { xs: 5, md: 8 } }}>
             <Reveal>
-              <Box sx={{ maxWidth: 880 }}>
+              <Box>
                 <SectionLabel
                   numeral={wayfindingNum}
                   title="Find your way"
@@ -760,9 +698,9 @@ const PublicEventDetails = () => {
         )}
 
         {/* Continue in app */}
-        <Box sx={{ mb: { xs: 6, md: 10 } }}>
+        <Box sx={{ mb: { xs: 4, md: 6 } }}>
           <Reveal>
-            <Box sx={{ maxWidth: 880 }}>
+            <Box>
               <SectionLabel
                 numeral={continueNum}
                 title="Continue in the app"
@@ -789,7 +727,7 @@ const PublicEventDetails = () => {
           display: { xs: "flex", md: "none" },
           justifyContent: "center",
           padding: "12px 16px calc(12px + env(safe-area-inset-bottom))",
-          background: withAlpha("#F7F4ED", 0.85),
+          background: withAlpha(tokens.color.paper, 0.85),
           backdropFilter: "blur(12px)",
           borderTop: `1px solid ${tokens.color.line}`,
           zIndex: 10,
@@ -849,6 +787,7 @@ const PublicEventDetails = () => {
         confirmToken={rsvpConfirmToken}
       />
       <OpenApp
+        dark
         eventId={eventDetails.event_id}
         openApp={openRSVPModal}
         setOpenApp={setOpenRSVPModal}

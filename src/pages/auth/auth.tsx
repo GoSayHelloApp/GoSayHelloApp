@@ -7,7 +7,7 @@ import AuthLayout from "../../ui/components/authCard/AuthLayout";
 import AuthTabs from "../../ui/components/authCard/AuthTabs";
 import AuthCardHeader from "../../ui/components/authCard/AuthCardHeader";
 import CyclingTagline from "../../ui/components/authCard/CyclingTagline";
-import { tokens } from "../events/invitation/tokens";
+import { listTokens as tokens } from "../events/listTokens";
 
 const Auth: React.FC = () => {
   const [searchParams] = useSearchParams();

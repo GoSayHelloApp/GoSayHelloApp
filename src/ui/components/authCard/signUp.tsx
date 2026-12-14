@@ -11,7 +11,7 @@ import {
   resolvePostAuthNavigation,
   shouldSkipOnboardingAfterAuth,
 } from "../../../utils/ticketPurchaseReturn";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../../pages/events/listTokens";
 import { withAlpha } from "../../../pages/events/invitation/useColorExtraction";
 import AuthTextField from "./TextField";
 import PasswordField from "./PasswordField";
@@ -197,9 +197,9 @@ const Signup: React.FC = () => {
             px: 1.75,
             py: 1.25,
             borderRadius: "12px",
-            background: withAlpha("#D14545", 0.08),
-            border: `1px solid ${withAlpha("#D14545", 0.2)}`,
-            color: "#9F2A2A",
+            background: withAlpha("#FF5A4F", 0.12),
+            border: `1px solid ${withAlpha("#FF5A4F", 0.3)}`,
+            color: "#FF8A80",
             fontFamily: tokens.font.poppins,
             fontSize: 13,
             lineHeight: 1.45,

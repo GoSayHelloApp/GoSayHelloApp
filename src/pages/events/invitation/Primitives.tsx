@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { Avatar, AvatarGroup, Box, Typography } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { tokens } from "./tokens";
+import { listTokens as tokens } from "../listTokens";
 import { withAlpha } from "./useColorExtraction";
 import { useReveal, prefersReducedMotion } from "./useReveal";
 
@@ -274,14 +274,38 @@ export function EventHeadline({
 }) {
   const words = (title || "Untitled event").trim().split(/\s+/);
   const accentIndex = pickAccentWord(words);
+  // Shrink the headline just enough that its longest word fits on one line
+  // (long all-caps words like "HARDWOOD" were splitting mid-word at 96px).
+  const h1Ref = useRef<HTMLHeadingElement | null>(null);
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    const el = h1Ref.current;
+    if (!el) return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (!ctx || !el.clientWidth) return;
+      const size = parseFloat(cs.fontSize) / fit; // size at fit = 1
+      ctx.font = `italic ${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      const longest = Math.max(...words.map((w) => ctx.measureText(w).width));
+      const next = Math.min(1, (el.clientWidth * 0.98) / longest);
+      if (Math.abs(next - fit) > 0.01) setFit(next);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, [title, fit]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Box>
       <Typography
+        ref={h1Ref}
         component="h1"
         sx={{
-          fontFamily: tokens.font.serif,
+          fontFamily: tokens.font.display,
           fontWeight: 700,
-          fontSize: { xs: 40, sm: 64, md: 96 },
+          fontSize: { xs: 32 * fit, sm: 56 * fit, md: 80 * fit },
           lineHeight: 0.98,
           letterSpacing: "-0.035em",
           color: tokens.color.inkPrimary,
@@ -568,7 +592,7 @@ function DateBlock({
   return (
     <Box
       sx={{
-        width: { xs: 76, md: 100 },
+        width: { xs: 52, md: 84 },
         textAlign: "center",
         color: tokens.color.inkPrimary,
         fontFamily: tokens.font.sans,
@@ -588,7 +612,7 @@ function DateBlock({
       <Box
         sx={{
           fontFamily: tokens.font.serif,
-          fontSize: { xs: 36, md: 48 },
+          fontSize: { xs: 28, md: 40 },
           lineHeight: 1,
           fontWeight: 600,
           letterSpacing: "-0.03em",
@@ -640,15 +664,15 @@ export function DateStamp({
     <Box
       sx={{
         display: "flex",
-        flexDirection: { xs: "column", sm: "row" },
-        alignItems: { xs: "stretch", sm: "stretch" },
+        flexDirection: "row",
+        alignItems: "stretch",
         gap: 0,
         width: "100%",
         background: tokens.color.raised,
         border: `1px solid ${tokens.color.line}`,
         borderRadius: `${tokens.radius.md}px`,
         boxShadow: tokens.shadow.soft,
-        padding: { xs: "18px 16px", md: "24px 24px" },
+        padding: { xs: "12px 16px", md: "18px 24px" },
         position: "relative",
         transition: `transform 200ms ${tokens.motion.swift}, box-shadow 200ms ${tokens.motion.swift}`,
         "&:hover": {
@@ -661,8 +685,8 @@ export function DateStamp({
         sx={{
           display: "flex",
           alignItems: "center",
-          justifyContent: { xs: "center", sm: "flex-start" },
-          gap: { xs: 1.5, md: 1.5 },
+          justifyContent: "flex-start",
+          gap: { xs: 1, md: 1.5 },
           flexShrink: 0,
         }}
       >
@@ -689,16 +713,12 @@ export function DateStamp({
         sx={{
           display: { xs: "block", sm: "block" },
           alignSelf: "stretch",
-          width: { xs: "100%", sm: "1px" },
-          height: { xs: "1px", sm: "auto" },
-          my: { xs: 2, sm: 0 },
-          mx: { xs: 0, sm: 3 },
-          backgroundImage: {
-            xs: `radial-gradient(circle, ${tokens.color.line} 1px, transparent 1.5px)`,
-            sm: `radial-gradient(circle, ${tokens.color.line} 1px, transparent 1.5px)`,
-          },
-          backgroundSize: { xs: "6px 1px", sm: "1px 6px" },
-          backgroundRepeat: { xs: "repeat-x", sm: "repeat-y" },
+          width: "1px",
+          height: "auto",
+          mx: { xs: 2, sm: 3 },
+          backgroundImage: `radial-gradient(circle, ${tokens.color.line} 1px, transparent 1.5px)`,
+          backgroundSize: "1px 6px",
+          backgroundRepeat: "repeat-y",
           flexShrink: 0,
         }}
       />
@@ -708,8 +728,8 @@ export function DateStamp({
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
-          alignItems: { xs: "center", sm: "flex-start" },
-          textAlign: { xs: "center", sm: "left" },
+          alignItems: "flex-start",
+          textAlign: "left",
           minWidth: 0,
         }}
       >
@@ -728,10 +748,10 @@ export function DateStamp({
         <Box
           sx={{
             fontFamily: tokens.font.serif,
-            fontSize: { xs: 22, md: 28 },
+            fontSize: { xs: 18, md: 26 },
             fontWeight: 500,
             color: tokens.color.inkPrimary,
-            mt: 0.75,
+            mt: 0.5,
             letterSpacing: "-0.015em",
             lineHeight: 1.1,
           }}
@@ -883,6 +903,8 @@ export function AttendeeStrip({
               borderColor: tokens.color.paper,
               borderWidth: 2,
             },
+            // dark placeholder behind guest photos while they load (was light peach)
+            "& .MuiAvatar-root.MuiAvatarGroup-avatar:has(img)": { bgcolor: tokens.color.iosFieldBg },
           }}
         >
           {avatars.slice(0, 5).map((a, i) => (
@@ -955,17 +977,16 @@ export function RsvpButton({
     : isPaper
       ? tokens.color.paper
       : isDark
-        ? `linear-gradient(180deg, #2A2730 0%, ${DARK} 60%, #050407 100%)`
-        : `linear-gradient(180deg, ${accent} 0%, ${accent} 60%, ${withAlpha(
-            "#000000",
-            0.15
-          )} 100%), ${accent}`;
+        ? "linear-gradient(180deg, #FFFFFF 0%, #F1ECE6 100%)" /* dark page: the "dark" button is a bright pill */
+        : tokens.brandGrad; /* website orange gradient */
 
   const color = isOutlined
     ? accent
     : isPaper
       ? tokens.color.inkPrimary
-      : "#FFFFFF";
+      : isDark
+        ? DARK
+        : "#FFFFFF";
 
   const border = isOutlined
     ? `2px solid ${accent}`
@@ -1104,8 +1125,8 @@ export function SectionLabel({
         display: "flex",
         alignItems: "baseline",
         gap: 2,
-        mb: 5,
-        pb: 2,
+        mb: { xs: 2.5, md: 3 },
+        pb: 1.5,
         borderBottom: `1px solid ${tokens.color.line}`,
       }}
     >
@@ -1216,7 +1237,7 @@ export function AboutSection({
   if (!description) return null;
 
   return (
-    <Box sx={{ pl: { xs: 0, md: 6 } }}>
+    <Box>
       <Box
         sx={{
           maxWidth: tokens.page.readingWidth,
@@ -1360,7 +1381,7 @@ export function GuestGrid({
           0.08
         )} 0%, ${withAlpha(accent, 0.02)} 60%, ${withAlpha(accent, 0.1)} 100%)`,
         border: `1px solid ${withAlpha(accent, 0.18)}`,
-        p: { xs: 3, md: 5 },
+        p: { xs: 2.5, md: 4 },
       }}
     >
       <Box
@@ -1401,10 +1422,10 @@ export function GuestGrid({
         sx={{
           position: "relative",
           display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "flex-start", sm: "flex-end" },
-          gap: { xs: 2, sm: 4 },
-          mb: { xs: 3, md: 4 },
+          flexDirection: { xs: "column", sm: "row", md: "column" },
+          alignItems: { xs: "flex-start", sm: "flex-end", md: "flex-start" },
+          gap: { xs: 1.5, sm: 4, md: 1.5 },
+          mb: { xs: 2.5, md: 3 },
         }}
       >
         <Box>
@@ -1431,7 +1452,7 @@ export function GuestGrid({
             <Box
               sx={{
                 fontFamily: tokens.font.serif,
-                fontSize: { xs: 56, sm: 72, md: 96 },
+                fontSize: { xs: 44, sm: 64, md: 80 },
                 fontWeight: 600,
                 lineHeight: 0.9,
                 letterSpacing: "-0.04em",
@@ -1463,7 +1484,7 @@ export function GuestGrid({
             color: tokens.color.inkSecondary,
             lineHeight: 1.4,
             maxWidth: 360,
-            pb: { xs: 0, sm: 1.5 },
+            pb: { xs: 0, sm: 1.5, md: 0 },
           }}
         >
           A room of strangers about to become a story you'll tell later.
@@ -1475,12 +1496,9 @@ export function GuestGrid({
         sx={{
           position: "relative",
           display: "grid",
-          gridTemplateColumns: {
-            xs: "repeat(2, 1fr)",
-            sm: "repeat(4, 1fr)",
-          },
-          gap: { xs: 1.5, md: 2 },
-          mb: rest.length > 0 ? { xs: 2.5, md: 3 } : 0,
+          gridTemplateColumns: "repeat(4, 1fr)",
+          gap: { xs: 1, md: 2 },
+          mb: rest.length > 0 ? { xs: 2, md: 3 } : 0,
         }}
       >
         {featured.map((g, i) => {
@@ -1502,10 +1520,11 @@ export function GuestGrid({
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 1.25,
-                py: 2.5,
-                px: 1.5,
-                borderRadius: `${tokens.radius.lg}px`,
+                gap: { xs: 0.75, md: 1.25 },
+                py: { xs: 1.5, md: 2.5 },
+                px: { xs: 0.5, md: 1.5 },
+                minWidth: 0,
+                borderRadius: `${tokens.radius.md}px`,
                 background: tokens.color.raised,
                 border: `1px solid ${tokens.color.line}`,
                 transition: `transform 220ms ${tokens.motion.swift}, box-shadow 220ms ${tokens.motion.swift}, border-color 220ms ${tokens.motion.swift}`,
@@ -1527,8 +1546,8 @@ export function GuestGrid({
                 className="feat-avatar"
                 src={g.user_image}
                 sx={{
-                  width: { xs: 64, md: 76 },
-                  height: { xs: 64, md: 76 },
+                  width: { xs: 48, md: 72 },
+                  height: { xs: 48, md: 72 },
                   border: `2px solid ${tokens.color.raised}`,
                   boxShadow: `0 0 0 1px ${tokens.color.line}`,
                 }}
@@ -1536,7 +1555,7 @@ export function GuestGrid({
               <Box
                 sx={{
                   fontFamily: tokens.font.serif,
-                  fontSize: { xs: 14, md: 16 },
+                  fontSize: { xs: 12, md: 15 },
                   fontWeight: 500,
                   color: tokens.color.inkPrimary,
                   textAlign: "center",
@@ -1561,11 +1580,8 @@ export function GuestGrid({
           sx={{
             position: "relative",
             display: "grid",
-            gridTemplateColumns: {
-              xs: "repeat(5, 1fr)",
-              sm: "repeat(8, 1fr)",
-              md: "repeat(10, 1fr)",
-            },
+            // auto-fill so the row fits whatever width the card has (half width on desktop)
+            gridTemplateColumns: "repeat(auto-fill, minmax(44px, 1fr))",
             gap: { xs: 1, sm: 1.25 },
             justifyItems: "center",
           }}
@@ -1613,8 +1629,8 @@ export function GuestGrid({
                       px: 1.25,
                       py: 0.5,
                       borderRadius: `${tokens.radius.sm}px`,
-                      background: tokens.color.inkPrimary,
-                      color: "#FFFFFF",
+                      background: "#FFFFFF",
+                      color: "#14131A",
                       fontFamily: tokens.font.sans,
                       fontSize: 11,
                       fontWeight: 600,
@@ -1631,7 +1647,7 @@ export function GuestGrid({
                         transform: "translateX(-50%)",
                         borderLeft: "4px solid transparent",
                         borderRight: "4px solid transparent",
-                        borderTop: `4px solid ${tokens.color.inkPrimary}`,
+                        borderTop: "4px solid #FFFFFF",
                       },
                     }}
                   >
@@ -1784,7 +1800,7 @@ export function UnlockMore({
           0.08
         )} 0%, ${withAlpha(accent, 0.02)} 60%, ${withAlpha(accent, 0.12)} 100%)`,
         border: `1px solid ${withAlpha(accent, 0.18)}`,
-        p: { xs: 3, md: 5 },
+        p: { xs: 2.5, md: 4 },
       }}
     >
       <Box
@@ -1856,8 +1872,8 @@ export function UnlockMore({
           sx={{
             display: "grid",
             gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" },
-            gap: { xs: 1.5, md: 2 },
-            mt: { xs: 4, md: 5 },
+            gap: { xs: 1, md: 2 },
+            mt: { xs: 2.5, md: 3.5 },
           }}
         >
           {items.map((it, i) => (
@@ -1871,10 +1887,15 @@ export function UnlockMore({
               }}
               sx={{
                 position: "relative",
-                display: "flex",
+                // phones: compact row (icon left, text right); desktop: tall card
+                display: { xs: "grid", md: "flex" },
+                gridTemplateColumns: "40px 1fr",
+                columnGap: 1.75,
+                rowGap: 0.5,
+                alignItems: { xs: "start", md: "stretch" },
                 flexDirection: "column",
-                gap: 1.5,
-                p: { xs: 2.5, md: 3 },
+                gap: { md: 1.5 },
+                p: { xs: 2, md: 3 },
                 borderRadius: `${tokens.radius.lg}px`,
                 background: tokens.color.raised,
                 border: `1px solid ${tokens.color.line}`,
@@ -1905,8 +1926,9 @@ export function UnlockMore({
               <Box
                 className="icon"
                 sx={{
-                  width: 44,
-                  height: 44,
+                  gridRow: "1 / span 2",
+                  width: { xs: 40, md: 44 },
+                  height: { xs: 40, md: 44 },
                   borderRadius: `${tokens.radius.md}px`,
                   background: withAlpha(accent, 0.14),
                   color: accent,
@@ -1921,7 +1943,7 @@ export function UnlockMore({
               <Box
                 sx={{
                   fontFamily: tokens.font.serif,
-                  fontSize: 19,
+                  fontSize: { xs: 16, md: 19 },
                   fontWeight: 500,
                   color: tokens.color.inkPrimary,
                   letterSpacing: "-0.01em",
@@ -1944,7 +1966,7 @@ export function UnlockMore({
               <Box
                 className="arrow"
                 sx={{
-                  display: "inline-flex",
+                  display: { xs: "none", md: "inline-flex" },
                   alignItems: "center",
                   gap: 0.5,
                   fontFamily: tokens.font.sans,
@@ -1964,7 +1986,7 @@ export function UnlockMore({
         </Box>
         <Box
           sx={{
-            mt: { xs: 4, md: 5 },
+            mt: { xs: 2.5, md: 3.5 },
             display: "flex",
             flexDirection: { xs: "column", sm: "row" },
             alignItems: { xs: "stretch", sm: "center" },

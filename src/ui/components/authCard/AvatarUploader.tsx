@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { Box, Typography } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../../pages/events/listTokens";
 import { withAlpha } from "../../../pages/events/invitation/useColorExtraction";
 
 export interface AvatarUploaderProps {
@@ -62,7 +62,7 @@ export default function AvatarUploader({
           width: size,
           height: size,
           borderRadius: "50%",
-          background: imageUrl ? "transparent" : "#FFFFFF",
+          background: imageUrl ? "transparent" : tokens.color.iosFieldBg,
           border: imageUrl
             ? `2.5px solid ${error ? errColor : accent}`
             : `2.5px dashed ${error ? errColor : accent}`,
@@ -115,7 +115,7 @@ export default function AvatarUploader({
             alignItems: "center",
             justifyContent: "center",
             boxShadow: "0 4px 12px rgba(20,19,26,0.18)",
-            border: `2.5px solid #FFFFFF`,
+            border: `2.5px solid ${tokens.color.raised}`,
           }}
         >
           <Icon

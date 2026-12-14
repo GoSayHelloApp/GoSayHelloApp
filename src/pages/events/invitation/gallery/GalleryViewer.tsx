@@ -3,7 +3,7 @@ import { Box, Dialog, CircularProgress } from "@mui/material";
 import { Icon } from "@iconify/react";
 import type { Gallery } from "../../../../models/responseModels/galleries";
 import { useGetPublicGalleryQuery } from "../../../../services/events/galleryApi";
-import { tokens } from "../tokens";
+import { listTokens as tokens } from "../../listTokens";
 import { withAlpha } from "../useColorExtraction";
 import VideoReel from "./VideoReel";
 import GalleryPostCard from "./GalleryPostCard";

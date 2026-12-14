@@ -8,7 +8,8 @@ import { EventCardSkeleton } from "../../components/events-list/EventCardSkeleto
 import { FilterBar, type FiltersState } from "../../components/events-list/FilterBar";
 import { useNearbyEvents } from "../../hooks/useNearbyEvents";
 import { useUserLocation } from "../../hooks/useUserLocation";
-import { tokens } from "./invitation/tokens";
+import { listTokens as tokens, useDarkCanvas, pageContainerSx } from "./listTokens";
+import { HeaderJoinButton, HeaderLogo, HeaderOpenAppButton, headerBarSx } from "../../components/events/PublicHeader";
 import { withAlpha } from "./invitation/useColorExtraction";
 import { openGoSayHelloApp } from "../../utils/openApp";
 
@@ -33,6 +34,8 @@ function useFiltersFromUrl(): [FiltersState, (next: FiltersState) => void] {
 }
 
 export default function EventsListPage() {
+  useDarkCanvas();
+
   const location = useUserLocation();
   const [filters, setFilters] = useFiltersFromUrl();
 
@@ -70,7 +73,7 @@ export default function EventsListPage() {
         background: tokens.color.paper,
         color: tokens.color.inkPrimary,
         fontFamily: tokens.font.sans,
-        overflowX: "hidden",
+        overflowX: "clip",
       }}
     >
       {/* Soft static top wash */}
@@ -84,10 +87,10 @@ export default function EventsListPage() {
           height: 480,
           background: `radial-gradient(60% 80% at 70% 10%, ${withAlpha(
             tokens.color.brandOrange,
-            0.12
+            0.22
           )} 0%, ${withAlpha(tokens.color.brandOrange, 0)} 70%), linear-gradient(180deg, ${withAlpha(
             tokens.color.brandOrange,
-            0.05
+            0.1
           )} 0%, ${tokens.color.paper} 100%)`,
           pointerEvents: "none",
           zIndex: 0,
@@ -96,17 +99,11 @@ export default function EventsListPage() {
 
       {/* Top bar */}
       <Box
-        sx={{
-          position: "relative",
-          zIndex: 2,
-          borderBottom: `1px solid ${tokens.color.line}`,
-        }}
+        sx={headerBarSx}
       >
         <Box
           sx={{
-            maxWidth: 1200,
-            mx: "auto",
-            px: { xs: 2.5, sm: 5, md: 8 },
+            ...pageContainerSx,
             py: { xs: 1.5, md: 2 },
             display: "flex",
             alignItems: "center",
@@ -124,108 +121,12 @@ export default function EventsListPage() {
               textDecoration: "none",
             }}
           >
-            <Box
-              component="img"
-              src="/images/gosayhello-hand.png"
-              alt=""
-              sx={{
-                width: { xs: 28, md: 32 },
-                height: { xs: 28, md: 32 },
-                borderRadius: "50%",
-                display: "block",
-              }}
-            />
-            <Box
-              sx={{
-                fontFamily: tokens.font.serif,
-                fontSize: { xs: 18, md: 22 },
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-                lineHeight: 1,
-                color: tokens.color.inkPrimary,
-              }}
-            >
-              GoSay
-              <Box component="span" sx={{ color: tokens.color.brandOrange }}>
-                HELLO
-              </Box>
-            </Box>
+            <HeaderLogo />
           </Box>
 
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: { xs: 1, md: 1.25 },
-            }}
-          >
-            {/* Open app — primary filled */}
-            <Box
-              component="button"
-              type="button"
-              onClick={() => openGoSayHelloApp()}
-              sx={{
-                appearance: "none",
-                border: "none",
-                cursor: "pointer",
-                display: "inline-flex",
-                whiteSpace: "nowrap",
-                alignItems: "center",
-                gap: 0.75,
-                px: { xs: 1.75, md: 2.25 },
-                py: { xs: 0.875, md: 1.125 },
-                borderRadius: 999,
-                background: tokens.color.brandOrange,
-                color: "#FFFFFF",
-                textDecoration: "none",
-                fontFamily: tokens.font.sans,
-                fontSize: { xs: 11, md: 12.5 },
-                fontWeight: 700,
-                letterSpacing: "0.05em",
-                textTransform: "uppercase",
-                outline: "none",
-                WebkitTapHighlightColor: "transparent",
-                boxShadow: `0 4px 12px ${withAlpha(
-                  tokens.color.brandOrange,
-                  0.25
-                )}`,
-                transition: `transform 200ms ${tokens.motion.swift}, box-shadow 200ms ${tokens.motion.swift}, filter 200ms ${tokens.motion.swift}`,
-                "& .chev": {
-                  transition: `transform 200ms ${tokens.motion.swift}`,
-                },
-                "&:hover": {
-                  transform: "translateY(-1px)",
-                  filter: "brightness(1.05)",
-                  boxShadow: `0 8px 20px ${withAlpha(
-                    tokens.color.brandOrange,
-                    0.35
-                  )}`,
-                },
-                "&:focus-visible": {
-                  boxShadow: `0 0 0 3px ${withAlpha("#FFFFFF", 0.6)}, 0 0 0 6px ${withAlpha(
-                    tokens.color.brandOrange,
-                    0.45
-                  )}, 0 4px 12px ${withAlpha(tokens.color.brandOrange, 0.25)}`,
-                },
-                "&:hover .chev": { transform: "translateX(2px)" },
-              }}
-            >
-              <Box
-                component="span"
-                sx={{ display: { xs: "none", sm: "inline" } }}
-              >
-                Open app
-              </Box>
-              <Box
-                component="span"
-                sx={{ display: { xs: "inline", sm: "none" } }}
-              >
-                Open app
-              </Box>
-              <Box component="span" className="chev" sx={{ display: "inline-flex" }}>
-                <Icon icon="ph:arrow-right-bold" width={12} />
-              </Box>
-            </Box>
+          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.75, md: 1.5 } }}>
+            <HeaderJoinButton />
+            <HeaderOpenAppButton onClick={() => openGoSayHelloApp()} />
           </Box>
         </Box>
       </Box>
@@ -234,15 +135,13 @@ export default function EventsListPage() {
         sx={{
           position: "relative",
           zIndex: 1,
-          maxWidth: 1200,
-          mx: "auto",
-          px: { xs: 2.5, sm: 5, md: 8 },
-          pt: { xs: 4, sm: 6, md: 8 },
+          ...pageContainerSx,
+          pt: { xs: 3, sm: 4, md: 5 },
           pb: { xs: 6, sm: 8, md: 10 },
         }}
       >
         {/* Hero */}
-        <Box sx={{ mb: { xs: 4, md: 6 } }}>
+        <Box sx={{ mb: { xs: 2, md: 2.5 } }}>
           <Box
             sx={{
               fontFamily: tokens.font.sans,
@@ -251,7 +150,7 @@ export default function EventsListPage() {
               letterSpacing: "0.22em",
               textTransform: "uppercase",
               color: tokens.color.brandOrange,
-              mb: 1.5,
+              mb: { xs: 1, md: 1.25 },
             }}
           >
             Events
@@ -261,12 +160,12 @@ export default function EventsListPage() {
             sx={{
               fontFamily: tokens.font.serif,
               fontWeight: 700,
-              fontSize: { xs: 40, sm: 56, md: 72 },
+              fontSize: { xs: 32, sm: 48, md: 64 },
               lineHeight: 0.98,
               letterSpacing: "-0.03em",
               color: tokens.color.inkPrimary,
               m: 0,
-              maxWidth: 760,
+              maxWidth: { xs: 760, lg: "none" }, // desktop: heading on one line
             }}
           >
             Something{" "}
@@ -284,11 +183,11 @@ export default function EventsListPage() {
           </Typography>
           <Box
             sx={{
-              mt: 2,
-              maxWidth: 540,
+              mt: { xs: 1.25, md: 1.5 },
+              maxWidth: { xs: 540, lg: "none" }, // desktop: one line under the heading
               fontFamily: tokens.font.serif,
               fontStyle: "italic",
-              fontSize: { xs: 16, md: 18 },
+              fontSize: { xs: 15, md: 18 },
               lineHeight: 1.5,
               color: tokens.color.inkSecondary,
             }}
@@ -309,7 +208,7 @@ export default function EventsListPage() {
         {/* Grid */}
         <Box
           sx={{
-            mt: { xs: 4, md: 5 },
+            mt: { xs: 2, md: 3 },
             display: "grid",
             gridTemplateColumns: {
               xs: "1fr",
@@ -317,10 +216,12 @@ export default function EventsListPage() {
               md: "repeat(3, 1fr)",
             },
             gap: { xs: 2.5, md: 3 },
+            // wide screens (website container grows to 1560px): 4 cards per row
+            "@media (min-width: 1600px)": { gridTemplateColumns: "repeat(4, 1fr)" },
           }}
         >
           {isLoading
-            ? Array.from({ length: 6 }).map((_, i) => (
+            ? Array.from({ length: 8 }).map((_, i) => (
                 <EventCardSkeleton key={i} />
               ))
             : events.map((e) => <EventCard key={e.id} event={e} />)}

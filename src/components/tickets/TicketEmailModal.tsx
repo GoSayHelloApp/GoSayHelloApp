@@ -7,7 +7,7 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
-import { tokens } from "../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../pages/events/listTokens";
 import { withAlpha } from "../../pages/events/invitation/useColorExtraction";
 import type { PublicTicket } from "../../models/responseModels/publicEventTickets";
 import { processingFeeUsd } from "../../utils/ticketPricing";
@@ -20,16 +20,18 @@ import {
 } from "../../services/events/publicCheckoutApi";
 import type { PurchasedTicketGroup } from "../../models/responseModels/purchasedTickets";
 
+/** Dark checkout palette, gosayhelloapp.com orange. Keep 6-digit hex (used with withAlpha). */
 const IOS = {
-  ink: "#1C1C1E",
-  gray: "#8E8E93",
-  darkGray: "#555555",
-  orange: "#FF9500",
+  ink: "#FFFFFF",
+  gray: "#A39C95",
+  darkGray: "#C8C1BA",
+  orange: "#EC7D30",
   green: "#34C759",
-  red: "#D14545",
+  red: "#FF5A4F",
   black: "#010101",
-  fieldBg: "#F5F5F7",
+  fieldBg: "#2A231E",
 } as const;
+const CARD_BG = "#1E1814";
 
 const FONT = tokens.font.poppins;
 const formatPrice = (v: number) => `$${v.toFixed(2)}`;
@@ -168,7 +170,7 @@ export default function TicketEmailModal({
         position: "fixed",
         inset: 0,
         zIndex: 1300,
-        background: "rgba(16,18,23,0.5)",
+        background: "rgba(0,0,0,0.65)",
         backdropFilter: "blur(4px)",
         display: "flex",
         alignItems: { xs: "flex-end", sm: "center" },
@@ -191,7 +193,8 @@ export default function TicketEmailModal({
           maxWidth: 440,
           maxHeight: { xs: "92vh", sm: "90vh" },
           overflowY: "auto",
-          background: "#FFFFFF",
+          background: CARD_BG,
+          border: "1px solid rgba(255,255,255,0.10)",
           borderRadius: { xs: "24px 24px 0 0", sm: "20px" },
           p: { xs: 2.5, sm: 3 },
           fontFamily: FONT,
@@ -226,7 +229,7 @@ export default function TicketEmailModal({
             outline: "none",
             WebkitTapHighlightColor: "transparent",
             zIndex: 1,
-            "&:hover": { background: "#ECECEF" },
+            "&:hover": { background: "#3A322C" },
           }}
         >
           <Icon icon="ph:x-bold" width={15} />
@@ -292,6 +295,7 @@ export default function TicketEmailModal({
                   placeholder="you@email.com"
                   autoComplete="email"
                   autoFocus
+                  dark
                   startAdornment={<Icon icon="ph:envelope-simple" width={20} />}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -323,10 +327,12 @@ export default function TicketEmailModal({
                 options={{
                   clientSecret,
                   appearance: {
-                    theme: "stripe",
+                    theme: "night",
                     variables: {
                       colorPrimary: IOS.orange,
                       colorText: IOS.ink,
+                      colorBackground: IOS.fieldBg,
+                      colorTextSecondary: IOS.gray,
                       fontFamily: "Poppins, sans-serif",
                       borderRadius: "12px",
                     },
@@ -432,7 +438,7 @@ function ErrorNote({ text }: { text: string }) {
         borderRadius: "12px",
         background: withAlpha(IOS.red, 0.08),
         border: `1px solid ${withAlpha(IOS.red, 0.2)}`,
-        color: "#9F2A2A",
+        color: "#FF8A80",
         fontFamily: FONT,
         fontSize: 13,
         lineHeight: 1.45,
@@ -469,7 +475,7 @@ function PrimaryButton({
         border: "none",
         borderRadius: "14px",
         cursor: busy || disabled ? "default" : "pointer",
-        background: IOS.black,
+        background: tokens.brandGrad,
         color: "#FFFFFF",
         fontFamily: FONT,
         fontWeight: 600,

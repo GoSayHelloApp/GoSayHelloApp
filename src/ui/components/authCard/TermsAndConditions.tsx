@@ -1,6 +1,6 @@
 import React from "react";
 import { Box } from "@mui/material";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../../pages/events/listTokens";
 
 const linkSx = {
   color: tokens.color.brandOrange,

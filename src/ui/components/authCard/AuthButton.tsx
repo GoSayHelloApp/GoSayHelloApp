@@ -1,6 +1,6 @@
 import React from "react";
 import { Box } from "@mui/material";
-import { tokens } from "../../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../../pages/events/listTokens";
 import { withAlpha } from "../../../pages/events/invitation/useColorExtraction";
 
 interface Props {
@@ -34,11 +34,7 @@ export default function AuthButton({
         border: "none",
         borderRadius: "14px",
         cursor: disabled ? "default" : "pointer",
-        background: `linear-gradient(180deg, ${accent} 0%, ${accent} 55%, ${withAlpha(
-          "#000000",
-          0.06
-        )} 100%), ${accent}`,
-        backgroundBlendMode: "overlay",
+        background: tokens.brandGrad,
         color: "#FFFFFF",
         fontFamily: tokens.font.poppins,
         fontWeight: 600,

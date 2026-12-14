@@ -1,515 +1,412 @@
 import React from "react";
-import { Box, Link } from "@mui/material";
+import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
+import logoOrange from "../../assets/website/logo-orange.svg";
+import appStoreBtn from "../../assets/website/app-store-btn.svg";
+import googlePlayBtn from "../../assets/website/google-play-btn.svg";
+import appStoreBtnWhite from "../../assets/website/app-store-btn-white.svg";
+import googlePlayBtnWhite from "../../assets/website/google-play-btn-white.svg";
+import sendIcon from "../../assets/website/send-icon.svg";
+import newsIcon from "../../assets/website/news-icon.svg";
+import fbIcon from "../../assets/website/fb-icon.svg";
+import instagramIcon from "../../assets/website/instagram-icon.svg";
+import twitterIcon from "../../assets/website/twitter-icon.svg";
+import linkedinIcon from "../../assets/website/linkedin-icon.svg";
 
-const ORANGE = "#EB7D32";
-const INK = "#161318";
-const INK_2 = "#1F1A20";
-const SERIF = '"Fraunces", "Times New Roman", Georgia, serif';
-const SANS = '"Inter", "Montserrat", system-ui, -apple-system, sans-serif';
+/**
+ * Same "Join Our Community" banner and footer as gosayhelloapp.com
+ * (css/modern.css), so the public event pages and the website match.
+ */
+const ORANGE = "#EC7D30";
+const GRAD = "linear-gradient(135deg, #F7A25A 0%, #EC7D30 45%, #D9601F 100%)";
+const FONT = '"Plus Jakarta Sans", "Montserrat", -apple-system, "Segoe UI", sans-serif';
+const SITE = "https://gosayhelloapp.com";
+const APP_STORE = "https://apps.apple.com/us/app/gosayhello/id1585044833";
+const GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=com.gosayhello&pli=1";
+
+const gradText = {
+  background: GRAD,
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
+  color: "transparent",
+} as const;
+
+const ext = { target: "_blank", rel: "noopener noreferrer" } as const;
+
+const linkSx = {
+  position: "relative",
+  display: "inline-flex",
+  alignItems: "center",
+  fontFamily: FONT,
+  fontSize: 16,
+  lineHeight: "24px",
+  color: "rgba(255,255,255,0.68)",
+  textDecoration: "none",
+  transition: "color .25s ease, padding-left .25s ease",
+  "&:hover": { color: "#fff", pl: "6px" },
+  "&:hover::before": {
+    content: '""',
+    position: "absolute",
+    left: "-4px",
+    top: "50%",
+    width: 5,
+    height: 5,
+    mt: "-2px",
+    borderRadius: "50%",
+    background: ORANGE,
+  },
+} as const;
+
+const imgLinkSx = {
+  display: "inline-block",
+  "& img": { display: "block", transition: "transform .2s ease" },
+  "&:hover img": { transform: "translateY(-2px)" },
+} as const;
+
+const Heading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box
+    component="h5"
+    sx={{
+      m: 0,
+      mb: "22px",
+      fontFamily: FONT,
+      fontSize: 13,
+      fontWeight: 700,
+      letterSpacing: "0.16em",
+      textTransform: "uppercase",
+      color: ORANGE,
+    }}
+  >
+    {children}
+  </Box>
+);
+
+const LinkList: React.FC<{ links: { label: string; href: string; icon?: string }[] }> = ({ links }) => (
+  <Box component="ul" sx={{ listStyle: "none", p: 0, m: 0, display: "flex", flexDirection: "column", gap: "12px" }}>
+    {links.map((l) => (
+      <li key={l.label}>
+        <Box component="a" href={l.href} {...ext} sx={linkSx}>
+          {l.icon && <Box component="img" src={l.icon} alt="" sx={{ mr: 1, height: 42, width: 42 }} />}
+          {l.label}
+        </Box>
+      </li>
+    ))}
+  </Box>
+);
+
+const Cta: React.FC<{ title: string; sub: string; href: string }> = ({ title, sub, href }) => (
+  <Box
+    component="a"
+    href={href}
+    {...ext}
+    sx={{
+      position: "relative",
+      display: "block",
+      p: { xs: "16px 52px 15px 18px", md: "20px 60px 19px 22px" },
+      borderRadius: "16px",
+      textDecoration: "none",
+      textAlign: "left",
+      border: "1.5px solid rgba(236,125,48,.7)",
+      background: "linear-gradient(135deg, rgba(236,125,48,.14), rgba(236,125,48,.04))",
+      transition: "background .25s ease, border-color .25s ease, transform .25s ease, box-shadow .25s ease",
+      "&:hover": {
+        borderColor: ORANGE,
+        background: "linear-gradient(135deg, rgba(236,125,48,.24), rgba(236,125,48,.08))",
+        boxShadow: "0 12px 30px rgba(236,125,48,.18)",
+        transform: "translateY(-2px)",
+      },
+      "&:hover i": { background: GRAD, color: "#fff" },
+    }}
+  >
+    <Box
+      component="b"
+      sx={{ display: "block", fontFamily: FONT, fontWeight: 800, fontSize: { xs: 19, md: 22 }, lineHeight: 1.2, letterSpacing: "-.01em", pb: "2px", ...gradText }}
+    >
+      {title}
+    </Box>
+    <Box
+      component="small"
+      sx={{ display: "block", mt: "5px", fontFamily: FONT, fontWeight: 600, fontSize: 11, lineHeight: 1.3, letterSpacing: ".12em", textTransform: "uppercase", color: "rgba(255,255,255,.6)" }}
+    >
+      {sub}
+    </Box>
+    <Box
+      component="i"
+      aria-hidden
+      sx={{
+        position: "absolute",
+        right: 16,
+        top: "50%",
+        transform: "translateY(-50%)",
+        width: 30,
+        height: 30,
+        borderRadius: "50%",
+        display: "grid",
+        placeItems: "center",
+        fontStyle: "normal",
+        fontSize: 15,
+        color: "#FFB27A",
+        background: "rgba(236,125,48,.16)",
+        transition: "background .25s ease, color .25s ease",
+      }}
+    >
+      &#8599;
+    </Box>
+  </Box>
+);
 
 const Footer = () => {
   const year = new Date().getFullYear();
   return (
-    <Box
-      sx={{
-        position: "relative",
-        color: "rgba(255,255,255,0.92)",
-        background: `linear-gradient(160deg, ${INK} 0%, ${INK_2} 50%, ${INK} 100%)`,
-        borderRadius: { xs: 6, md: 16 },
-        overflow: "hidden",
-        px: { xs: 3, sm: 5, md: 8 },
-        pt: { xs: 5, md: 8 },
-        pb: { xs: 4, md: 6 },
-        boxShadow:
-          "0 1px 0 rgba(255,255,255,0.06) inset, 0 24px 48px rgba(20,16,18,0.18)",
-      }}
-    >
-      {/* Soft noise + orange ambient glow */}
-      <Box
-        aria-hidden
-        sx={{
-          position: "absolute",
-          inset: 0,
-          pointerEvents: "none",
-          opacity: 0.18,
-          mixBlendMode: "soft-light",
-          backgroundImage:
-            "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.5) 1px, transparent 0)",
-          backgroundSize: "4px 4px",
-        }}
-      />
-      <Box
-        aria-hidden
-        sx={{
-          position: "absolute",
-          top: -100,
-          right: -80,
-          width: 360,
-          height: 360,
-          borderRadius: "50%",
-          background: `radial-gradient(circle, ${ORANGE}33 0%, ${ORANGE}00 70%)`,
-          pointerEvents: "none",
-        }}
-      />
-      <Box
-        aria-hidden
-        sx={{
-          position: "absolute",
-          bottom: -120,
-          left: -100,
-          width: 320,
-          height: 320,
-          borderRadius: "50%",
-          background: `radial-gradient(circle, ${ORANGE}20 0%, ${ORANGE}00 70%)`,
-          pointerEvents: "none",
-        }}
-      />
-
-      {/* Top row: brand + tagline */}
+    <Box sx={{ fontFamily: FONT, color: "#fff" }}>
+      {/* Join Our Community */}
       <Box
         sx={{
           position: "relative",
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "1.2fr 1fr" },
-          gap: { xs: 4, md: 6 },
-          alignItems: "start",
+          overflow: "hidden",
+          textAlign: "center",
+          borderRadius: "32px",
+          px: { xs: "22px", md: 6 },
+          py: { xs: 8, md: 16 },
+          background: [
+            "radial-gradient(600px 320px at 15% 0%, rgba(247,162,90,0.55), rgba(0,0,0,0) 70%)",
+            "radial-gradient(600px 360px at 100% 100%, rgba(236,125,48,0.45), rgba(0,0,0,0) 70%)",
+            "linear-gradient(135deg, #1B1511 0%, #120E0B 100%)",
+          ].join(", "),
+          boxShadow: "0 0 0 1px rgba(255,255,255,0.07), 0 40px 100px rgba(0,0,0,0.5)",
+          "&::before": {
+            content: '""',
+            position: "absolute",
+            inset: 0,
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)",
+            backgroundSize: "48px 48px",
+            opacity: 0.05,
+            pointerEvents: "none",
+          },
         }}
       >
-        {/* Brand */}
-        <Box>
+        <Box sx={{ position: "relative" }}>
           <Box
+            component="h2"
+            sx={{ m: 0, mb: 1, fontFamily: FONT, fontWeight: 300, fontSize: { xs: 28, md: 56 }, lineHeight: 1.05, letterSpacing: "-0.03em", color: "#fff" }}
+          >
+            Join Our Community
+          </Box>
+          <Box
+            component="h2"
             sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1.5,
-              mb: { xs: 3, md: 4 },
+              display: "inline-block",
+              m: 0,
+              mb: 3,
+              px: "0.14em",
+              pt: "0.06em",
+              pb: "0.18em",
+              fontFamily: FONT,
+              fontWeight: 800,
+              fontSize: { xs: 28, md: 56 },
+              lineHeight: 1.2,
+              letterSpacing: "-0.03em",
+              ...gradText,
             }}
           >
+            Face-to-Face
+            <br />
+            IRL Networking
+          </Box>
+          <Box
+            component="p"
+            sx={{ m: 0, mb: { xs: 5.5, md: 5 }, fontFamily: FONT, fontSize: { xs: 16, md: 18 }, lineHeight: 1.7, color: "rgba(255,255,255,0.75)" }}
+          >
+            GoSayHELLO to the right people, in the same place, at the same time.
+          </Box>
+          <Box sx={{ display: "flex", flexDirection: { xs: "column", lg: "row" }, alignItems: "center", justifyContent: "center", gap: 2 }}>
+            <Box component="a" href={APP_STORE} {...ext} sx={imgLinkSx}>
+              <img src={appStoreBtn} height={63} alt="Download on the App Store" />
+            </Box>
+            <Box component="a" href={GOOGLE_PLAY} {...ext} sx={imgLinkSx}>
+              <img src={googlePlayBtn} height={63} alt="Get it on Google Play" />
+            </Box>
+          </Box>
+        </Box>
+      </Box>
+
+      {/* Footer */}
+      <Box
+        component="footer"
+        sx={{
+          position: "relative",
+          mt: { xs: 6, md: 8 },
+          pt: { xs: "90px", md: 12 },
+          pb: "60px",
+          background: "radial-gradient(60% 300px at 50% 0%, rgba(236,125,48,0.18), rgba(0,0,0,0) 70%)",
+          "&::before": {
+            content: '""',
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            height: "1px",
+            background: "linear-gradient(90deg, transparent, rgba(236,125,48,.7), transparent)",
+          },
+        }}
+      >
+        <Box sx={{ textAlign: "center", mb: 6 }}>
+          <Box component="a" href={SITE} aria-label="GoSayHELLO website" sx={{ display: "inline-block" }}>
             <Box
               component="img"
-              src="/images/gosayhello-hand.png"
+              src={logoOrange}
               alt="GoSayHELLO"
-              sx={{
-                width: 52,
-                height: 52,
-                borderRadius: "50%",
-                display: "block",
-                boxShadow: `0 0 0 4px ${ORANGE}22`,
-                flexShrink: 0,
-              }}
+              sx={{ display: "block", height: { xs: 110, md: 127 }, maxWidth: "100%", filter: "drop-shadow(0 12px 40px rgba(236,125,48,.35))" }}
             />
+          </Box>
+          {/* Back to the website (same tab) */}
+          <Box>
             <Box
+              component="a"
+              href={SITE}
               sx={{
-                fontFamily: SERIF,
-                fontSize: { xs: 26, md: 32 },
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-                lineHeight: 1,
-                color: "#FFFFFF",
+                mt: 3,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 1,
+                px: 3,
+                py: 1.5,
+                borderRadius: 999,
+                background: "rgba(255, 255, 255, .06)",
+                border: "1px solid rgba(255, 255, 255, .22)",
+                color: "#fff",
+                fontFamily: FONT,
+                fontSize: 14,
+                fontWeight: 700,
+                letterSpacing: ".04em",
+                textDecoration: "none",
+                transition: "background .25s ease, transform .25s ease, border-color .25s ease",
+                "& .arr": { display: "inline-flex", transition: "transform .25s ease" },
+                "&:hover": { background: "rgba(255, 255, 255, .14)", borderColor: "rgba(236,125,48,.7)", transform: "translateY(-1px)" },
+                "&:hover .arr": { transform: "translateX(3px)" },
               }}
             >
-              GoSay
-              <Box component="span" sx={{ color: ORANGE }}>
-                HELLO
+              <Icon icon="ph:globe-simple-bold" width={18} color={ORANGE} />
+              Visit Our Website
+              <Box component="span" className="arr">
+                <Icon icon="ph:arrow-right-bold" width={14} />
               </Box>
             </Box>
           </Box>
+        </Box>
 
-          <Box
-            sx={{
-              fontFamily: SANS,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.22em",
-              textTransform: "uppercase",
-              color: ORANGE,
-              mb: 1.5,
-            }}
-          >
-            Networking Nearby
-          </Box>
-          <Box
-            sx={{
-              fontFamily: SERIF,
-              fontStyle: "italic",
-              fontSize: { xs: 24, md: 34 },
-              fontWeight: 400,
-              lineHeight: 1.2,
-              letterSpacing: "-0.02em",
-              maxWidth: 580,
-              color: "rgba(255,255,255,0.95)",
-            }}
-          >
-            GoSayHELLO to{" "}
-            <Box component="span" sx={{ color: ORANGE }}>
-              the right people
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+            gap: { xs: "10px", md: 2 },
+            maxWidth: 860,
+            mx: "auto",
+            mb: { xs: 4.5, md: 6 },
+          }}
+        >
+          <Cta title="Share Your Story" sub="GoSayHELLO Mag Studio · opens a new tab" href="https://gosayhello.io/mag/studio" />
+          <Cta title="Create Contact Card" sub="Digital card on GoSayHELLO · opens a new tab" href="https://gosayhello.io/" />
+        </Box>
+
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr 1fr", md: "2fr 3fr 3fr 2fr 2fr" },
+            columnGap: 3,
+            rowGap: 4,
+          }}
+        >
+          <Box>
+            <Heading>Get the App</Heading>
+            <Box component="a" href={APP_STORE} {...ext} sx={{ ...imgLinkSx, display: "block", mb: 2 }}>
+              <Box component="img" src={appStoreBtnWhite} alt="Download on the App Store" sx={{ width: "100%", maxWidth: 160 }} />
             </Box>
-            , in the same place,
-            <br />
-            at the same time.
+            <Box component="a" href={GOOGLE_PLAY} {...ext} sx={{ ...imgLinkSx, display: "block" }}>
+              <Box component="img" src={googlePlayBtnWhite} alt="Get it on Google Play" sx={{ width: "100%", maxWidth: 160 }} />
+            </Box>
           </Box>
-
-          <Box
-            sx={{
-              mt: { xs: 3, md: 4 },
-              fontFamily: SANS,
-              fontSize: 14,
-              lineHeight: 1.65,
-              color: "rgba(255,255,255,0.62)",
-              maxWidth: 480,
-            }}
-          >
-            Discover nearby people, businesses, and events with similar
-            interests — within a minute's walk.
-          </Box>
-        </Box>
-
-        {/* Get the app */}
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: { xs: "flex-start", md: "flex-end" },
-            gap: 2,
-          }}
-        >
-          <Box
-            sx={{
-              fontFamily: SANS,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.22em",
-              textTransform: "uppercase",
-              color: "rgba(255,255,255,0.55)",
-            }}
-          >
-            Take it with you
-          </Box>
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: { xs: "column", sm: "row", md: "column" },
-              gap: 1.25,
-              width: { xs: "100%", sm: "auto" },
-              alignItems: { xs: "stretch", md: "flex-end" },
-            }}
-          >
-            <StoreButton
-              href="https://apps.apple.com/pk/app/gosayhello-networking-nearby/id1585044833"
-              iconName="ph:apple-logo-fill"
-              caption="Download on the"
-              store="App Store"
-            />
-            <StoreButton
-              href="https://play.google.com/store/apps/details?id=com.gosayhello"
-              iconName="ph:google-play-logo-fill"
-              caption="Get it on"
-              store="Google Play"
+          <Box>
+            <Heading>Useful Links</Heading>
+            <LinkList
+              links={[
+                { label: "Home", href: SITE },
+                { label: "About", href: `${SITE}/about-us.html` },
+                { label: "Contact Us", href: `${SITE}/contact-us.html` },
+              ]}
             />
           </Box>
-        </Box>
-      </Box>
-
-      {/* Divider */}
-      <Box
-        sx={{
-          position: "relative",
-          mt: { xs: 5, md: 7 },
-          mb: { xs: 3, md: 4 },
-          height: "1px",
-          background:
-            "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.18) 30%, rgba(255,255,255,0.18) 70%, rgba(255,255,255,0) 100%)",
-        }}
-      />
-
-      {/* Social row */}
-      <Box
-        sx={{
-          position: "relative",
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "flex-start", sm: "center" },
-          justifyContent: "space-between",
-          gap: 2,
-          mb: { xs: 3, md: 3.5 },
-        }}
-      >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.5,
-          }}
-        >
-          <Box
-            sx={{
-              fontFamily: SANS,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.22em",
-              textTransform: "uppercase",
-              color: "rgba(255,255,255,0.55)",
-            }}
-          >
-            Follow
+          <Box>
+            <Heading>Resources</Heading>
+            <LinkList
+              links={[
+                { label: "FAQs", href: `${SITE}/faq.html` },
+                { label: "Learn More", href: `${SITE}/learn-more.html` },
+                { label: "White Paper", href: `${SITE}/GoSayHELLO_Whitepaper_v1.3_01.19.2023.pdf` },
+                { label: "Pitch Deck", href: "https://drive.google.com/file/d/1QV9nB2dr0V5Yx49PKxJp81gtqv285We8/view" },
+                { label: "Podcasts", href: "https://podcasts.apple.com/us/podcast/gosayhello/id1602876164" },
+              ]}
+            />
           </Box>
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.75,
-              ml: 0.5,
-            }}
-          >
-            <SocialIcon
-              href="https://instagram.com/gosayhelloapp"
-              icon="ph:instagram-logo-fill"
-              label="Instagram"
+          <Box>
+            <Heading>Community</Heading>
+            <LinkList
+              links={[
+                { label: "Discussions", href: "https://t.me/gosayhelloapp", icon: sendIcon },
+                { label: "News", href: "https://t.me/gosayhelloappnews", icon: newsIcon },
+              ]}
             />
-            <SocialIcon
-              href="https://facebook.com/GoSayHELLOapp"
-              icon="ph:facebook-logo-fill"
-              label="Facebook"
-            />
-            <SocialIcon
-              href="https://twitter.com/gosayhelloapp"
-              icon="ph:x-logo-fill"
-              label="Twitter"
-            />
-            <SocialIcon
-              href="https://linkedin.com/company/gosayhello-app-inc"
-              icon="ph:linkedin-logo-fill"
-              label="LinkedIn"
-            />
+          </Box>
+          <Box sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}>
+            <Heading>Follow Us</Heading>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              {[
+                { href: "https://www.facebook.com/GoSayHELLOapp", icon: fbIcon, label: "Facebook" },
+                { href: "https://www.instagram.com/gosayhelloapp/", icon: instagramIcon, label: "Instagram" },
+                { href: "https://twitter.com/gosayhelloapp", icon: twitterIcon, label: "Twitter" },
+                { href: "https://www.linkedin.com/company/gosayhello-app-inc/", icon: linkedinIcon, label: "LinkedIn" },
+              ].map((s) => (
+                <Box key={s.label} component="a" href={s.href} {...ext} aria-label={s.label} sx={imgLinkSx}>
+                  <img src={s.icon} height={42} width={42} alt="" />
+                </Box>
+              ))}
+            </Box>
           </Box>
         </Box>
 
         <Box
+          component="ul"
           sx={{
+            listStyle: "none",
+            p: 0,
+            m: 0,
+            mt: 6,
             display: "flex",
-            alignItems: "center",
             flexWrap: "wrap",
-            gap: { xs: 2, sm: 3 },
+            justifyContent: "center",
+            columnGap: { xs: 3, lg: 5.5 },
+            rowGap: 1.5,
           }}
         >
-          <FooterLink href="https://www.gosayhelloapp.com/faq">FAQs</FooterLink>
-          <FooterLink href="https://www.gosayhelloapp.com/terms-conditions">
-            Terms of Service
-          </FooterLink>
-          <FooterLink href="https://www.gosayhelloapp.com/privacy-policy">
-            Privacy Policy
-          </FooterLink>
+          {[
+            { label: "Terms & Conditions", href: `${SITE}/terms-conditions.html` },
+            { label: "Privacy Policy", href: `${SITE}/privacy-policy.html` },
+            { label: "Cookie Policy", href: `${SITE}/cookie-policy.html` },
+          ].map((l) => (
+            <li key={l.label}>
+              <Box component="a" href={l.href} {...ext} sx={{ ...linkSx, whiteSpace: "nowrap" }}>
+                {l.label}
+              </Box>
+            </li>
+          ))}
         </Box>
-      </Box>
-
-      {/* Bottom row */}
-      <Box
-        sx={{
-          position: "relative",
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          justifyContent: "space-between",
-          alignItems: { xs: "flex-start", sm: "center" },
-          gap: 2,
-          fontFamily: SANS,
-          fontSize: 12.5,
-          color: "rgba(255,255,255,0.5)",
-          pt: 2,
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-        }}
-      >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            letterSpacing: "0.02em",
-          }}
-        >
-          <Box
-            sx={{
-              width: 5,
-              height: 5,
-              borderRadius: "50%",
-              background: ORANGE,
-              boxShadow: `0 0 0 3px ${ORANGE}33`,
-            }}
-          />
-          © {year} GoSayHELLO. Made for meeting new people.
-        </Box>
-        <Box
-          sx={{
-            display: { xs: "none", md: "block" },
-            fontFamily: SERIF,
-            fontStyle: "italic",
-            fontSize: 13,
-            color: "rgba(255,255,255,0.4)",
-          }}
-        >
-          Connect with the right people, in the same place, at the same time.
+        <Box sx={{ mt: 3, textAlign: "center", fontFamily: FONT, fontSize: 14, color: "rgba(255,255,255,0.4)" }}>
+          GoSayHELLO © {year}. All Rights Reserved.
         </Box>
       </Box>
     </Box>
   );
 };
-
-function StoreButton({
-  href,
-  iconName,
-  caption,
-  store,
-}: {
-  href: string;
-  iconName: string;
-  caption: string;
-  store: string;
-}) {
-  return (
-    <Box
-      component="a"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      sx={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 1.25,
-        px: 2,
-        py: 1.25,
-        borderRadius: 12,
-        background: "rgba(255,255,255,0.06)",
-        border: "1px solid rgba(255,255,255,0.14)",
-        textDecoration: "none",
-        color: "#FFFFFF",
-        transition:
-          "transform 200ms cubic-bezier(0.4,0,0.2,1), background 200ms, border-color 200ms",
-        minWidth: { xs: "auto", md: 168 },
-        width: { xs: "100%", sm: "auto" },
-        justifyContent: { xs: "flex-start", sm: "flex-start" },
-        "&:hover, &:focus-visible": {
-          transform: "translateY(-1px)",
-          background: "rgba(255,255,255,0.1)",
-          borderColor: "rgba(255,255,255,0.28)",
-        },
-      }}
-    >
-      <Icon icon={iconName} width={26} color="#FFFFFF" />
-      <Box sx={{ lineHeight: 1.15 }}>
-        <Box
-          sx={{
-            fontFamily: SANS,
-            fontSize: 9.5,
-            letterSpacing: "0.14em",
-            textTransform: "uppercase",
-            color: "rgba(255,255,255,0.6)",
-          }}
-        >
-          {caption}
-        </Box>
-        <Box
-          sx={{
-            fontFamily: SANS,
-            fontSize: 15,
-            fontWeight: 600,
-            letterSpacing: "-0.005em",
-            mt: 0.25,
-          }}
-        >
-          {store}
-        </Box>
-      </Box>
-    </Box>
-  );
-}
-
-function SocialIcon({
-  href,
-  icon,
-  label,
-}: {
-  href: string;
-  icon: string;
-  label: string;
-}) {
-  return (
-    <Box
-      component="a"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={label}
-      title={label}
-      sx={{
-        width: 36,
-        height: 36,
-        borderRadius: 10,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        color: "rgba(255,255,255,0.75)",
-        background: "rgba(255,255,255,0.04)",
-        border: "1px solid rgba(255,255,255,0.1)",
-        textDecoration: "none",
-        transition:
-          "transform 200ms cubic-bezier(0.4,0,0.2,1), color 200ms, background 200ms, border-color 200ms",
-        "&:hover, &:focus-visible": {
-          transform: "translateY(-2px)",
-          color: "#FFFFFF",
-          background: ORANGE,
-          borderColor: ORANGE,
-          boxShadow: `0 6px 16px ${ORANGE}40`,
-        },
-      }}
-    >
-      <Icon icon={icon} width={16} />
-    </Box>
-  );
-}
-
-function FooterLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      sx={{
-        position: "relative",
-        color: "rgba(255,255,255,0.7)",
-        textDecoration: "none",
-        fontFamily: SANS,
-        fontSize: 13,
-        fontWeight: 500,
-        letterSpacing: "0.01em",
-        transition: "color 200ms ease",
-        "&::after": {
-          content: '""',
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: "-3px",
-          height: "2px",
-          background: ORANGE,
-          transform: "scaleX(0)",
-          transformOrigin: "left",
-          transition: "transform 220ms cubic-bezier(0.4,0,0.2,1)",
-          pointerEvents: "none",
-        },
-        "&:hover": {
-          color: "#FFFFFF",
-        },
-        "&:hover::after": {
-          transform: "scaleX(1)",
-        },
-      }}
-    >
-      {children}
-    </Link>
-  );
-}
 
 export default Footer;

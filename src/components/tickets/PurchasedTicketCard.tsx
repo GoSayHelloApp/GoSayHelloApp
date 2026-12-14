@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { QRCodeSVG } from "qrcode.react";
-import { tokens } from "../../pages/events/invitation/tokens";
+import { listTokens as tokens } from "../../pages/events/listTokens";
 import type { FlatTicket } from "../../models/responseModels/purchasedTickets";
 import { downloadNodeAsPng } from "../../utils/ticketDownload";
 import {
@@ -10,12 +10,13 @@ import {
   formatUtcDateTimeInZone,
 } from "../../utils/eventTimezone";
 
-// iOS TicketDetail palette
-const ORANGE = "#FF9500"; // systemOrange (border, save, footer)
-const BLACK = "#010101"; // AppColors.blackColor (text, share)
+// Dark ticket (matches the dark event pages); the QR keeps a white tile so it scans
+const ORANGE = "#EC7D30"; // gosayhelloapp.com orange (border, save, footer)
+const INK = "#FFFFFF"; // ticket text
 const RED = "#FF3B30"; // systemRed (already used)
-const SEP = "#E5E5EA"; // systemGray5 (separators)
-const QR_BORDER = "#D1D1D6"; // systemGray4
+const SEP = "rgba(255,255,255,0.10)"; // separators
+const QR_BORDER = "rgba(255,255,255,0.18)";
+const CARD_BG = "#1E1814";
 const FONT = tokens.font.poppins;
 
 interface Props {
@@ -62,11 +63,11 @@ export default function PurchasedTicketCard({ ticket, buyerEmail, onReady }: Pro
   return (
     <Box sx={{ display: "flex", flexDirection: "column" }}>
       {/* Capture container (white, like iOS captureContainerView) */}
-      <Box ref={captureRef} sx={{ background: "#FFFFFF", p: 1.25, borderRadius: "18px" }}>
+      <Box ref={captureRef} sx={{ background: tokens.color.paper, p: 1.25, borderRadius: "18px" }}>
         {/* cardView — white, orange 1.2px border, rounded 16, shadow */}
         <Box
           sx={{
-            background: "#FFFFFF",
+            background: CARD_BG,
             border: `1.2px solid ${ORANGE}`,
             borderRadius: "16px",
             boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
@@ -116,7 +117,7 @@ export default function PurchasedTicketCard({ ticket, buyerEmail, onReady }: Pro
           <Separator />
 
           {/* ticket name (bold, left) + type + price */}
-          <Box sx={{ fontFamily: FONT, fontSize: 20, fontWeight: 700, color: BLACK, textAlign: "left", lineHeight: 1.25 }}>
+          <Box sx={{ fontFamily: FONT, fontSize: 20, fontWeight: 700, color: INK, textAlign: "left", lineHeight: 1.25 }}>
             {ticket.ticketName}
           </Box>
           {ticket.ticketType ? <Line>{`Type: ${ticket.ticketType}`}</Line> : null}
@@ -126,7 +127,7 @@ export default function PurchasedTicketCard({ ticket, buyerEmail, onReady }: Pro
 
           {/* event details */}
           {ticket.eventName ? (
-            <Box sx={{ fontFamily: FONT, fontSize: 18, fontWeight: 700, color: BLACK, lineHeight: 1.3 }}>
+            <Box sx={{ fontFamily: FONT, fontSize: 18, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
               {ticket.eventName}
             </Box>
           ) : null}
@@ -164,7 +165,7 @@ export default function PurchasedTicketCard({ ticket, buyerEmail, onReady }: Pro
           border: "none",
           borderRadius: "14px",
           cursor: downloading ? "default" : "pointer",
-          background: BLACK,
+          background: tokens.brandGrad,
           color: "#FFFFFF",
           fontFamily: FONT,
           fontWeight: 600,
@@ -193,7 +194,7 @@ function Separator() {
 
 function Line({ children }: { children: React.ReactNode }) {
   return (
-    <Box sx={{ fontFamily: FONT, fontSize: 14, fontWeight: 500, color: BLACK, lineHeight: 1.4, wordBreak: "break-word" }}>
+    <Box sx={{ fontFamily: FONT, fontSize: 14, fontWeight: 500, color: INK, lineHeight: 1.4, wordBreak: "break-word" }}>
       {children}
     </Box>
   );
