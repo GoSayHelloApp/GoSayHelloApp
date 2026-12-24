@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { Box, Typography, TextField, Button, useTheme, Autocomplete } from "@mui/material";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Box, ButtonBase, CircularProgress } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../../redux/store";
@@ -10,453 +10,360 @@ import {
   useDeleteUserPersonalInformationMutation,
 } from "../../services/appconfiguration/configApi";
 import { userSelector } from "../../services/auth/authSelectors";
-import { debounce } from "lodash";
+import { EducationalInstitute } from "../../models/responseModels/location";
+import {
+  ARROW,
+  MaxNotice,
+  NumberedEntry,
+  ORANGE,
+  OnboardingCTA,
+  OnboardingHeader,
+  SectionCard,
+  fieldSx,
+  useOnboardingAlert,
+} from "../../components/onboarding/OnboardingKit";
+import { listTokens as tokens } from "../events/listTokens";
+import { withAlpha } from "../events/invitation/useColorExtraction";
 
-interface School {
-  id: number;
-  institute_name: string;
-  user_school_info_id?: number; // Original ID from backend for deletion
+/**
+ * School step (iOS SchoolVC): search the institutes list, pick one, "Add School" saves
+ * immediately; trash asks for confirmation and deletes immediately. Max 3.
+ */
+
+const C = tokens.color;
+const MAX_SCHOOLS = 3;
+const MAX_SUGGESTIONS = 6;
+const NEXT_ROUTE = "/education-level";
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+interface SavedSchool {
+  name: string;
+  user_school_info_id?: number;
 }
 
+const errorMessage = (e: unknown): string => {
+  const err = e as { data?: { message?: string }; message?: string } | undefined;
+  return err?.data?.message || err?.message || GENERIC_ERROR;
+};
+
 const School: React.FC = () => {
-  const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isEditMode = searchParams.get("mode") === "edit";
-
-  // Redux selectors
   const user = useAppSelector(userSelector);
+  const userId = user?.id;
+  const showAlert = useOnboardingAlert();
 
-  // API mutations
-  const [getEducationalInstitutes, { data: schoolsData, isLoading: isSearching }] =
-    useGetEducationalInstitutesMutation();
+  const [getEducationalInstitutes] = useGetEducationalInstitutesMutation();
   const [saveUserPersonalInformation] = useSaveUserPersonalInformationMutation();
   const [getAccountSettingInformation] = useGetAccountSettingInformationMutation();
   const [deleteUserPersonalInformation] = useDeleteUserPersonalInformationMutation();
 
-  // Local state
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<School[]>([]);
-  const [selectedSchool, setSelectedSchool] = useState<School | null>(null);
-  const [isAdding, setIsAdding] = useState(false);
-  const [selectedSchools, setSelectedSchools] = useState<School[]>([]);
+  const [institutes, setInstitutes] = useState<EducationalInstitute[]>([]);
+  const [schools, setSchools] = useState<SavedSchool[]>([]);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<EducationalInstitute | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Debounced search function
-  const debouncedSearch = useCallback(
-    debounce(async (query: string) => {
-      if (!query.trim() || !user?.id) {
-        setSearchResults([]);
-        return;
-      }
-
-      try {
-        const response = await getEducationalInstitutes({ user_id: user.id }).unwrap();
-        if (response.success && response.EducationalInstitutes) {
-          // Filter schools based on search query
-          const filteredSchools = response.EducationalInstitutes.filter((school: School) =>
-            school.institute_name.toLowerCase().includes(query.toLowerCase())
-          );
-          setSearchResults(filteredSchools);
-        } else {
-          setSearchResults([]);
-        }
-      } catch (error) {
-        console.error("Error fetching schools:", error);
-        setSearchResults([]);
-      }
-    }, 500),
-    [getEducationalInstitutes, user?.id]
+  const showError = useCallback(
+    (message: string) => showAlert({ title: "Oops", message, style: "error" }),
+    [showAlert],
   );
 
-  // Fetch existing user data if in edit mode
-  useEffect(() => {
-    if (isEditMode && user?.id) {
-      const fetchUserData = async () => {
-        try {
-          const response = await getAccountSettingInformation({ user_id: user.id }).unwrap();
-          if (response.success && response.user_information) {
-            const userData = response.user_information;
-            const schools: School[] = [];
-
-            // Check for existing schools from SchoolInformation array
-            if (userData.SchoolInformation && Array.isArray(userData.SchoolInformation)) {
-              userData.SchoolInformation.forEach((school: any, index: number) => {
-                if (school && school.institute_name) {
-                  schools.push({
-                    id: index + 1,
-                    institute_name: school.institute_name,
-                    user_school_info_id: school.id || school.user_school_info_id, // Store original backend ID
-                  });
-                }
-              });
-            }
-
-            setSelectedSchools(schools);
-          }
-        } catch (error) {
-          console.error("Error fetching user data:", error);
-        }
-      };
-      fetchUserData();
-    }
-  }, [isEditMode, user?.id, getAccountSettingInformation]);
-
-  // Cleanup debounced function
-  useEffect(() => {
-    return () => {
-      debouncedSearch.cancel();
-    };
-  }, [debouncedSearch]);
-
-  // Handle search input change
-  const handleSearchChange = (newValue: string) => {
-    setSearchQuery(newValue);
-    debouncedSearch(newValue);
-  };
-
-  // Handle school selection
-  const handleSchoolSelect = (school: School | null) => {
-    setSelectedSchool(school);
-    if (school) {
-      setSearchQuery(school.institute_name);
-    }
-  };
-
-  // Handle add school
-  const handleAddSchool = async () => {
-    if (!selectedSchool || !user?.id) return;
-
-    // Check if we already have 3 schools
-    if (selectedSchools.length >= 3) {
-      console.log("Maximum 3 schools allowed");
-      return;
-    }
-
-    // Create new school with sequential ID and no backend ID
-    const newSchool: School = {
-      id: selectedSchools.length + 1,
-      institute_name: selectedSchool.institute_name,
-      // No user_school_info_id for new schools - they'll get one when saved
-    };
-
-    // Add school to the list
-    setSelectedSchools((prev) => [...prev, newSchool]);
-
-    // Clear the search and selection
-    setSearchQuery("");
-    setSelectedSchool(null);
-    setSearchResults([]);
-  };
-
-  // Handle remove school
-  const handleRemoveSchool = async (schoolToRemove: School) => {
-    console.log("Removing school with ID:", schoolToRemove.id);
-    console.log("Schools before removal:", selectedSchools);
-
-    // Find the school to get its user_school_info_id
-    const schoolToRemoveWithBackendId = selectedSchools.find((school) => school.id === schoolToRemove.id);
-
-    if (schoolToRemoveWithBackendId?.user_school_info_id && user?.id) {
-      try {
-        // Call delete API first
-        const deleteResponse = await deleteUserPersonalInformation({
-          user_id: user.id,
-          information_type: 2,
-          user_school_info_id: schoolToRemoveWithBackendId.user_school_info_id,
-        }).unwrap();
-
-        if (deleteResponse.success) {
-          console.log("School deleted successfully from backend:", deleteResponse);
-        } else {
-          console.error("Failed to delete school from backend:", deleteResponse);
-          return; // Don't remove from UI if backend deletion failed
-        }
-      } catch (error) {
-        console.error("Error deleting school from backend:", error);
-        return; // Don't remove from UI if backend deletion failed
-      }
-    }
-
-    setSelectedSchools((prev) => {
-      // Remove the school
-      const filteredSchools = prev.filter((school) => school.id !== schoolToRemove.id);
-      console.log("Schools after filtering:", filteredSchools);
-
-      // Reorder the remaining schools to fill the gaps
-      const reorderedSchools = filteredSchools.map((school, index) => ({
-        ...school,
-        id: index + 1,
-      }));
-      console.log("Schools after reordering:", reorderedSchools);
-
-      return reorderedSchools;
-    });
-  };
-
-  // Handle next (save all schools and navigate)
-  const handleNext = async () => {
-    if (!user?.id) return;
-
-    if (selectedSchools.length === 0) {
-      // No schools selected, just navigate
-      navigate("/education-level");
-      return;
-    }
-
-    setIsAdding(true);
+  /** Reload saved schools from the server (gives us the ids needed for deletion). */
+  const refreshSchools = useCallback(async (): Promise<SavedSchool[] | null> => {
+    if (!userId) return null;
     try {
-      // Only save schools that don't have user_school_info_id (new schools)
-      const newSchools = selectedSchools.filter((school) => !school.user_school_info_id);
-      console.log("New schools to save:", newSchools);
+      const response = await getAccountSettingInformation({ user_id: userId }).unwrap();
+      const list: unknown = response?.user_information?.SchoolInformation;
+      const next: SavedSchool[] = Array.isArray(list)
+        ? list
+            .filter((s) => s && s.institute_name)
+            .map((s) => ({
+              name: s.institute_name as string,
+              user_school_info_id: s.id ?? s.user_school_info_id,
+            }))
+        : [];
+      setSchools(next);
+      return next;
+    } catch (e) {
+      showError(errorMessage(e));
+      return null;
+    }
+  }, [userId, getAccountSettingInformation, showError]);
 
-      if (newSchools.length > 0) {
-        // Save new schools
-        const promises = newSchools.map((school, index) => {
-          const schoolParam = index === 0 ? "first_school" : index === 1 ? "second_school" : "third_school";
+  // load saved schools + the institutes list once
+  useEffect(() => {
+    if (!userId) return;
+    refreshSchools();
+    getEducationalInstitutes({ user_id: userId })
+      .unwrap()
+      .then((res) => setInstitutes(res?.EducationalInstitutes ?? []))
+      .catch((e) => showError(errorMessage(e)));
+  }, [userId, refreshSchools, getEducationalInstitutes, showError]);
 
-          return saveUserPersonalInformation({
-            [schoolParam]: school.institute_name,
-            information_type: 2,
-            user_id: user.id,
-          }).unwrap();
-        });
+  const suggestions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || selected) return null;
+    return institutes
+      .filter((i) => i.institute_name?.toLowerCase().includes(q))
+      .slice(0, MAX_SUGGESTIONS);
+  }, [query, selected, institutes]);
 
-        await Promise.all(promises);
-        console.log("New schools saved successfully");
+  const handleQueryChange = (value: string) => {
+    setQuery(value);
+    if (selected) setSelected(null); // editing after picking clears the pick
+  };
+
+  const handlePick = (institute: EducationalInstitute) => {
+    setSelected(institute);
+    setQuery(institute.institute_name);
+  };
+
+  const clearInput = () => {
+    setQuery("");
+    setSelected(null);
+  };
+
+  const handleAdd = async () => {
+    if (isSaving || !userId) return;
+    if (!selected) {
+      showAlert({
+        title: "Select School",
+        message: "Please search and select a school from the list.",
+        style: "warning",
+      });
+      return;
+    }
+    if (schools.length >= MAX_SCHOOLS) return;
+
+    // slots are positional: existing[0] → first_school, … new one goes in the next empty slot
+    const names = [...schools.map((s) => s.name), selected.institute_name];
+    setIsSaving(true);
+    try {
+      const response = await saveUserPersonalInformation({
+        user_id: userId,
+        information_type: 2,
+        first_school: names[0],
+        second_school: names[1],
+        third_school: names[2],
+      }).unwrap();
+      if (response && response.success === false) {
+        showError(response.message || GENERIC_ERROR);
+        return;
       }
-
-      // Navigate based on mode
-      if (isEditMode) {
-        navigate("/nearby?tab=people"); // Go back to preferences in edit mode
-      } else {
-        navigate("/education-level"); // Go to next step for new users
-      }
-    } catch (error) {
-      console.error("Error saving schools:", error);
+      clearInput();
+      const next = await refreshSchools();
+      if (!isEditMode && next && next.length >= MAX_SCHOOLS) navigate(NEXT_ROUTE);
+    } catch (e) {
+      showError(errorMessage(e));
     } finally {
-      setIsAdding(false);
+      setIsSaving(false);
     }
   };
+
+  const deleteSchool = async (school: SavedSchool) => {
+    if (!userId || !school.user_school_info_id) {
+      showError(GENERIC_ERROR);
+      return;
+    }
+    try {
+      const response = await deleteUserPersonalInformation({
+        user_id: userId,
+        information_type: 2,
+        user_school_info_id: school.user_school_info_id,
+      }).unwrap();
+      if (response && response.success === false) {
+        showError(response.message || GENERIC_ERROR);
+        return;
+      }
+      await refreshSchools();
+    } catch (e) {
+      showError(errorMessage(e));
+    }
+  };
+
+  const confirmDelete = (school: SavedSchool) =>
+    showAlert({
+      title: "Remove School",
+      message: "Are you sure you want to remove this school?",
+      icon: "ph:trash-fill",
+      style: "error",
+      button: "Remove",
+      onConfirm: () => deleteSchool(school),
+    });
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        width: "100vw",
-        backgroundColor: theme.palette.background.default,
-        padding: "20px",
-      }}
-    >
-      {/* Title */}
-      <Typography
-        variant="h4"
-        component="h1"
-        sx={{
-          color: theme.palette.grey[800],
-          fontWeight: 600,
-          marginBottom: 2,
-          textAlign: "center",
-        }}
-      >
-        {isEditMode ? "Edit Schools" : "School"}
-      </Typography>
+    <Box sx={{ width: "100%", minWidth: 0 }}>
+      <OnboardingHeader
+        title="School Info"
+        subtitle="Search and add your schools (up to 3)"
+        onBack={isEditMode ? () => navigate(-1) : undefined}
+        onSkip={isEditMode ? undefined : () => navigate(NEXT_ROUTE)}
+      />
 
-      {/* Optional indicator */}
-      <Typography
-        variant="body1"
-        sx={{
-          color: theme.palette.grey[600],
-          marginBottom: 4,
-          textAlign: "center",
-          fontSize: "16px",
-        }}
-      >
-        (Optional)
-      </Typography>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+        {schools.map((school, i) => (
+          <NumberedEntry
+            key={`${school.user_school_info_id ?? "s"}-${i}`}
+            index={i + 1}
+            name={school.name}
+            onDelete={() => confirmDelete(school)}
+          />
+        ))}
 
-      {/* Search Container */}
-      <Box
-        sx={{
-          width: "100%",
-          maxWidth: "400px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-          alignItems: "center",
-        }}
-      >
-        {/* Selected Schools List */}
-        {selectedSchools.length > 0 && (
-          <Box
-            sx={{
-              width: "100%",
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-              mb: 3,
-            }}
-          >
-            {selectedSchools.map((school, index) => (
+        {schools.length >= MAX_SCHOOLS ? (
+          <MaxNotice text="Maximum 3 schools added" />
+        ) : (
+          <SectionCard>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
               <Box
-                key={school.id}
                 sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "12px 16px",
-                  backgroundColor: theme.palette.background.paper,
-                  borderRadius: "8px",
-                  border: `1px solid ${theme.palette.grey[200]}`,
-                  gap: 2, // Ensure space between text and icon
+                  width: 40,
+                  height: 40,
+                  flexShrink: 0,
+                  borderRadius: "12px",
+                  display: "grid",
+                  placeItems: "center",
+                  background: withAlpha(ORANGE, 0.14),
+                  color: ORANGE,
                 }}
               >
-                <Typography
-                  variant="body1"
-                  sx={{
-                    flex: 1, // Take available space
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    minWidth: 0, // Allow flex item to shrink below content size
+                <Icon icon="ph:graduation-cap-fill" width={22} />
+              </Box>
+              <Box sx={{ position: "relative", flex: 1, minWidth: 0 }}>
+                <Box
+                  component="input"
+                  type="text"
+                  value={query}
+                  placeholder="Search school name…"
+                  aria-label="Search school name"
+                  autoComplete="off"
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    handleQueryChange(e.target.value)
+                  }
+                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                    if (e.key === "Enter") handleAdd();
                   }}
-                >
-                  School: {school.institute_name}
-                </Typography>
-                <Icon
-                  icon="mdi:close-circle"
-                  style={{
-                    color: theme.palette.error.main,
-                    fontSize: "24px",
-                    cursor: "pointer",
-                    flexShrink: 0, // Prevent icon from shrinking
-                  }}
-                  onClick={() => handleRemoveSchool(school)}
+                  sx={{ ...fieldSx, pr: query ? 5 : 1.75 }}
                 />
+                {query && (
+                  <ButtonBase
+                    onClick={clearInput}
+                    aria-label="Clear"
+                    sx={{
+                      position: "absolute",
+                      right: 8,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      width: 30,
+                      height: 30,
+                      borderRadius: "50%",
+                      color: C.inkSecondary,
+                    }}
+                  >
+                    <Icon icon="ph:x-circle-fill" width={20} />
+                  </ButtonBase>
+                )}
               </Box>
-            ))}
-          </Box>
-        )}
+            </Box>
 
-        {/* Search Input and Add Button */}
-        <Box
-          sx={{
-            display: "flex",
-            width: "100%",
-            gap: 2,
-            alignItems: "flex-end",
-          }}
-        >
-          <Autocomplete
-            fullWidth
-            options={searchResults}
-            getOptionLabel={(option) => option.institute_name}
-            loading={isSearching}
-            inputValue={searchQuery}
-            onInputChange={(_, newValue) => {
-              handleSearchChange(newValue);
-            }}
-            onChange={(_, newValue) => {
-              handleSchoolSelect(newValue);
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                placeholder="Search school name"
-                variant="standard"
+            {suggestions && (
+              <Box
                 sx={{
-                  "& .MuiInput-underline:before": {
-                    borderBottomColor: theme.palette.grey[300],
-                  },
-                  "& .MuiInput-underline:after": {
-                    borderBottomColor: theme.palette.primary.main,
-                  },
-                  "& .MuiInput-underline:hover:not(.Mui-disabled):before": {
-                    borderBottomColor: theme.palette.grey[400],
-                  },
+                  mt: 1.25,
+                  borderRadius: "13px",
+                  border: `1px solid ${C.line}`,
+                  background: C.iosFieldBg,
+                  overflow: "hidden",
                 }}
-              />
-            )}
-            renderOption={(props, option) => (
-              <Box component="li" {...props}>
-                <Typography variant="body1">{option.institute_name}</Typography>
+              >
+                {suggestions.length === 0 ? (
+                  <Box
+                    sx={{
+                      px: 1.75,
+                      py: 1.5,
+                      fontFamily: tokens.font.sans,
+                      fontSize: 14,
+                      color: C.inkSecondary,
+                    }}
+                  >
+                    No schools found
+                  </Box>
+                ) : (
+                  suggestions.map((inst, i) => (
+                    <ButtonBase
+                      key={inst.id}
+                      onClick={() => handlePick(inst)}
+                      sx={{
+                        width: "100%",
+                        justifyContent: "flex-start",
+                        gap: 1.25,
+                        px: 1.75,
+                        py: 1.25,
+                        textAlign: "left",
+                        borderTop: i === 0 ? "none" : `1px solid ${C.line}`,
+                        fontFamily: tokens.font.sans,
+                        fontSize: 14,
+                        color: C.inkPrimary,
+                        "&:hover": { background: withAlpha(ORANGE, 0.1) },
+                      }}
+                    >
+                      <Icon
+                        icon="ph:graduation-cap"
+                        width={16}
+                        color={ORANGE}
+                        style={{ flexShrink: 0 }}
+                      />
+                      <Box
+                        component="span"
+                        sx={{ minWidth: 0, overflowWrap: "anywhere" }}
+                      >
+                        {inst.institute_name}
+                      </Box>
+                    </ButtonBase>
+                  ))
+                )}
               </Box>
             )}
-            noOptionsText="No schools found"
-            sx={{ flex: 1 }}
-          />
 
-          {/* Add Button */}
-          <Button
-            variant="contained"
-            onClick={handleAddSchool}
-            disabled={!selectedSchool || isAdding || selectedSchools.length >= 3}
-            sx={{
-              backgroundColor: theme.palette.primary.main,
-              color: "white",
-              borderRadius: "8px",
-              padding: "8px 16px",
-              minWidth: "80px",
-              height: "40px",
-              textTransform: "none",
-              fontWeight: 600,
-            }}
-          >
-            {isAdding ? (
-              <Icon
-                icon="material-symbols:autorenew"
-                style={{
-                  animation: "spin 1s linear infinite",
-                  fontSize: "20px",
-                }}
-              />
-            ) : (
-              "Add"
-            )}
-          </Button>
-        </Box>
+            <ButtonBase
+              onClick={handleAdd}
+              disabled={isSaving}
+              sx={{
+                mt: 1.5,
+                width: "100%",
+                height: 46,
+                borderRadius: "12px",
+                background: ORANGE,
+                color: "#FFFFFF",
+                fontFamily: tokens.font.sans,
+                fontWeight: 700,
+                fontSize: 15,
+                gap: 1,
+                "&:hover": { filter: "brightness(1.06)" },
+              }}
+            >
+              {isSaving ? (
+                <CircularProgress size={20} sx={{ color: "#FFFFFF" }} />
+              ) : (
+                <>
+                  <Icon icon="ph:plus-bold" width={16} />
+                  Add School
+                </>
+              )}
+            </ButtonBase>
+          </SectionCard>
+        )}
       </Box>
 
-      {/* Next Button */}
-      <Button
-        variant="contained"
-        onClick={handleNext}
-        disabled={isAdding}
-        fullWidth
-        sx={{
-          backgroundColor: theme.palette.primary.main,
-          color: "white",
-          borderRadius: "40px",
-          textTransform: "capitalize",
-          padding: "10px",
-          height: "40px",
-          marginTop: 6,
-          maxWidth: "400px",
-          "&:hover": {
-            backgroundColor: theme.palette.primary.dark,
-          },
-          "&:disabled": {
-            backgroundColor: theme.palette.grey[400],
-          },
-        }}
-      >
-        {isAdding ? (
-          <Icon
-            icon="material-symbols:autorenew"
-            style={{
-              animation: "spin 1s linear infinite",
-              fontSize: "20px",
-            }}
-          />
-        ) : isEditMode ? (
-          "Update"
-        ) : (
-          "Next"
-        )}
-      </Button>
+      {!isEditMode && (
+        <Box sx={{ mt: 4 }}>
+          <OnboardingCTA onClick={() => navigate(NEXT_ROUTE)}>
+            {"Continue" + ARROW}
+          </OnboardingCTA>
+        </Box>
+      )}
     </Box>
   );
 };

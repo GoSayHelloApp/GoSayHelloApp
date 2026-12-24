@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Box, Typography, TextField, Button, useTheme } from "@mui/material";
+import React, { useCallback, useEffect, useState } from "react";
+import { Box, ButtonBase, CircularProgress } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../../redux/store";
@@ -9,365 +9,257 @@ import {
   useDeleteUserPersonalInformationMutation,
 } from "../../services/appconfiguration/configApi";
 import { userSelector } from "../../services/auth/authSelectors";
+import {
+  ARROW,
+  MaxNotice,
+  NumberedEntry,
+  ORANGE,
+  OnboardingCTA,
+  OnboardingHeader,
+  SectionCard,
+  fieldSx,
+  useOnboardingAlert,
+} from "../../components/onboarding/OnboardingKit";
+import { listTokens as tokens } from "../events/listTokens";
+import { withAlpha } from "../events/invitation/useColorExtraction";
 
-interface Company {
-  id: string;
+/**
+ * Work step (iOS WorkVC): free-text company name, "Add Work Place" saves immediately;
+ * trash asks for confirmation and deletes immediately. Max 3.
+ */
+
+const MAX_WORK_PLACES = 3;
+const MIN_NAME_LENGTH = 4;
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+interface SavedWorkPlace {
   name: string;
-  user_work_place_id?: number; // Original ID from backend for deletion
+  user_work_place_id?: number;
 }
 
+const errorMessage = (e: unknown): string => {
+  const err = e as { data?: { message?: string }; message?: string } | undefined;
+  return err?.data?.message || err?.message || GENERIC_ERROR;
+};
+
 const Work: React.FC = () => {
-  const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isEditMode = searchParams.get("mode") === "edit";
-
-  // Redux selectors
   const user = useAppSelector(userSelector);
+  const userId = user?.id;
+  const showAlert = useOnboardingAlert();
 
-  // API mutations
   const [saveUserPersonalInformation] = useSaveUserPersonalInformationMutation();
   const [getAccountSettingInformation] = useGetAccountSettingInformationMutation();
   const [deleteUserPersonalInformation] = useDeleteUserPersonalInformationMutation();
 
-  // Local state
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [newCompanyName, setNewCompanyName] = useState("");
+  const [workPlaces, setWorkPlaces] = useState<SavedWorkPlace[]>([]);
+  const [companyName, setCompanyName] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
-  // Fetch existing user data if in edit mode
+  // first sign-up: users who already picked 3+ interests skip the Preferences step
+  const nextRoute = (user?.UserPreferences?.length ?? 0) >= 3 ? "/nearby" : "/preferences";
+  const goNext = () => navigate(nextRoute);
+
+  const showError = useCallback(
+    (message: string) => showAlert({ title: "Oops", message, style: "error" }),
+    [showAlert],
+  );
+
+  /** Reload saved work places from the server (gives us the ids needed for deletion). */
+  const refreshWorkPlaces = useCallback(async (): Promise<SavedWorkPlace[] | null> => {
+    if (!userId) return null;
+    try {
+      const response = await getAccountSettingInformation({ user_id: userId }).unwrap();
+      const list: unknown = response?.user_information?.WorkPlaceInformation;
+      const next: SavedWorkPlace[] = Array.isArray(list)
+        ? list
+            .filter((w) => w && w.company_name)
+            .map((w) => ({
+              name: w.company_name as string,
+              user_work_place_id: w.id ?? w.user_work_place_id,
+            }))
+        : [];
+      setWorkPlaces(next);
+      return next;
+    } catch (e) {
+      showError(errorMessage(e));
+      return null;
+    }
+  }, [userId, getAccountSettingInformation, showError]);
+
   useEffect(() => {
-    if (isEditMode && user?.id) {
-      const fetchUserData = async () => {
-        try {
-          const response = await getAccountSettingInformation({ user_id: user.id }).unwrap();
-          if (response.success && response.user_information) {
-            const userData = response.user_information;
-            const companiesList: Company[] = [];
+    refreshWorkPlaces();
+  }, [refreshWorkPlaces]);
 
-            // Check for existing companies from WorkPlaceInformation array
-            if (userData.WorkPlaceInformation && Array.isArray(userData.WorkPlaceInformation)) {
-              userData.WorkPlaceInformation.forEach((company: any, index: number) => {
-                if (company && company.company_name) {
-                  companiesList.push({
-                    id: (index + 1).toString(),
-                    name: company.company_name,
-                    user_work_place_id: company.id || company.user_work_place_id, // Store original backend ID
-                  });
-                }
-              });
-            }
-
-            setCompanies(companiesList);
-          }
-        } catch (error) {
-          console.error("Error fetching user data:", error);
-        }
-      };
-      fetchUserData();
-    }
-  }, [isEditMode, user?.id, getAccountSettingInformation]);
-
-  // Handle add company
-  const handleAddCompany = () => {
-    if (!newCompanyName.trim() || companies.length >= 3) return;
-
-    const newCompany: Company = {
-      id: (companies.length + 1).toString(),
-      name: newCompanyName.trim(),
-      // No user_work_place_id for new companies - they'll get one when saved
-    };
-
-    setCompanies((prev) => [...prev, newCompany]);
-    setNewCompanyName("");
-  };
-
-  // Handle remove company
-  const handleRemoveCompany = async (companyId: string) => {
-    console.log("Removing company with ID:", companyId);
-    console.log("Companies before removal:", companies);
-
-    // Find the company to get its user_work_place_id
-    const companyToRemove = companies.find((company) => company.id === companyId);
-
-    if (companyToRemove?.user_work_place_id && user?.id) {
-      try {
-        // Call delete API first
-        const deleteResponse = await deleteUserPersonalInformation({
-          user_id: user.id,
-          information_type: 0,
-          user_work_place_id: companyToRemove.user_work_place_id,
-        }).unwrap();
-
-        if (deleteResponse.success) {
-          console.log("Company deleted successfully from backend:", deleteResponse);
-        } else {
-          console.error("Failed to delete company from backend:", deleteResponse);
-        }
-      } catch (error) {
-        console.error("Error deleting company from backend:", error);
-        return; // Don't remove from UI if backend deletion failed
-      }
-    }
-
-    setCompanies((prev) => {
-      // Remove the company
-      const filteredCompanies = prev.filter((company) => company.id !== companyId);
-      console.log("Companies after filtering:", filteredCompanies);
-
-      // Reorder the remaining companies to fill the gaps
-      const reorderedCompanies = filteredCompanies.map((company, index) => ({
-        ...company,
-        id: (index + 1).toString(),
-      }));
-      console.log("Companies after reordering:", reorderedCompanies);
-
-      return reorderedCompanies;
-    });
-  };
-
-  // Handle next (save all companies and navigate)
-  const handleNext = async () => {
-    if (!user?.id) return;
-
-    if (companies.length === 0) {
-      // No companies, just navigate
-      if (isEditMode) {
-        navigate("/nearby?tab=people"); // Go back to preferences in edit mode
-      } else {
-        navigate("/preferences"); // Go to preferences for new users
-      }
+  const handleAdd = async () => {
+    if (isSaving) return;
+    const name = companyName.trim();
+    if (!name) {
+      showAlert({
+        title: "Missing Info",
+        message: "Please enter a company name.",
+        style: "warning",
+      });
       return;
     }
+    if (name.length < MIN_NAME_LENGTH) {
+      showAlert({
+        title: "Too Short",
+        message: "Company name must be at least 4 characters.",
+        style: "warning",
+      });
+      return;
+    }
+    if (workPlaces.length >= MAX_WORK_PLACES || !userId) return;
 
+    // slots are positional: existing[0] → first_company_name, … new one in the next empty slot
+    const names = [...workPlaces.map((w) => w.name), name];
     setIsSaving(true);
     try {
-      // Prepare parameters for single API call
-      const params: any = {
+      const response = await saveUserPersonalInformation({
+        user_id: userId,
         information_type: 0,
-        user_id: user.id,
-      };
-
-      // Only save companies that don't have user_work_place_id (new companies)
-      const newCompanies = companies.filter((company) => !company.user_work_place_id);
-      console.log("New companies to save:", newCompanies);
-
-      if (newCompanies.length > 0) {
-        // Set company names based on their order
-        newCompanies.forEach((company, index) => {
-          if (index === 0) params.first_company_name = company.name;
-          else if (index === 1) params.second_company_name = company.name;
-          else if (index === 2) params.third_company_name = company.name;
-        });
+        first_company_name: names[0],
+        second_company_name: names[1],
+        third_company_name: names[2],
+      }).unwrap();
+      if (response && response.success === false) {
+        showError(response.message || GENERIC_ERROR);
+        return;
       }
-
-      console.log("API params:", params);
-
-      // Single API call with all company names
-      const response = await saveUserPersonalInformation(params).unwrap();
-
-      if (response.success) {
-        console.log("All companies saved successfully:", response);
-        if (isEditMode) {
-          navigate("/nearby?tab=people"); // Go back to preferences in edit mode
-        } else {
-          navigate("/preferences"); // Go to preferences for new users
-        }
-      } else {
-        console.error("Failed to save companies:", response);
-      }
-    } catch (error) {
-      console.error("Error saving companies:", error);
+      setCompanyName("");
+      const next = await refreshWorkPlaces();
+      if (!isEditMode && next && next.length >= MAX_WORK_PLACES) goNext();
+    } catch (e) {
+      showError(errorMessage(e));
     } finally {
       setIsSaving(false);
     }
   };
 
+  const deleteWorkPlace = async (place: SavedWorkPlace) => {
+    if (!userId || !place.user_work_place_id) {
+      showError(GENERIC_ERROR);
+      return;
+    }
+    try {
+      const response = await deleteUserPersonalInformation({
+        user_id: userId,
+        information_type: 0,
+        user_work_place_id: place.user_work_place_id,
+      }).unwrap();
+      if (response && response.success === false) {
+        showError(response.message || GENERIC_ERROR);
+        return; // keep the row: the server did not delete it
+      }
+      await refreshWorkPlaces();
+    } catch (e) {
+      showError(errorMessage(e));
+    }
+  };
+
+  const confirmDelete = (place: SavedWorkPlace) =>
+    showAlert({
+      title: "Remove Work Place",
+      message: "Are you sure you want to remove this work place?",
+      icon: "ph:trash-fill",
+      style: "error",
+      button: "Remove",
+      onConfirm: () => deleteWorkPlace(place),
+    });
+
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        width: "100vw",
-        backgroundColor: theme.palette.background.default,
-        padding: "20px",
-      }}
-    >
-      {/* Title */}
-      <Typography
-        variant="h4"
-        component="h1"
-        sx={{
-          color: theme.palette.grey[800],
-          fontWeight: 600,
-          marginBottom: 2,
-          textAlign: "center",
-        }}
-      >
-        {isEditMode ? "Edit Work" : "Work"}
-      </Typography>
+    <Box sx={{ width: "100%", minWidth: 0 }}>
+      <OnboardingHeader
+        title="Work Place"
+        subtitle="Add your work places (up to 3)"
+        onBack={isEditMode ? () => navigate(-1) : undefined}
+        onSkip={isEditMode ? undefined : goNext}
+      />
 
-      {/* Optional indicator */}
-      <Typography
-        variant="body1"
-        sx={{
-          color: theme.palette.grey[600],
-          marginBottom: 6,
-          textAlign: "center",
-          fontSize: "16px",
-        }}
-      >
-        (Optional)
-      </Typography>
-
-      {/* Companies Container */}
-      <Box
-        sx={{
-          width: "100%",
-          maxWidth: "400px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-          alignItems: "center",
-        }}
-      >
-        {/* Existing Companies List */}
-        {companies.map((company, index) => (
-          <Box
-            key={company.id}
-            sx={{
-              width: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "12px 16px",
-              backgroundColor: theme.palette.background.paper,
-              borderRadius: "8px",
-              border: `1px solid ${theme.palette.grey[200]}`,
-              gap: 2, // Ensure space between text and icon
-            }}
-          >
-            <Typography
-              variant="body1"
-              sx={{
-                flex: 1, // Take available space
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                minWidth: 0, // Allow flex item to shrink below content size
-              }}
-            >
-              Company: {company.name}
-            </Typography>
-            <Icon
-              icon="mdi:close-circle"
-              style={{
-                color: theme.palette.error.main,
-                fontSize: "24px",
-                cursor: "pointer",
-                flexShrink: 0, // Prevent icon from shrinking
-              }}
-              onClick={() => handleRemoveCompany(company.id)}
-            />
-          </Box>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+        {workPlaces.map((place, i) => (
+          <NumberedEntry
+            key={`${place.user_work_place_id ?? "w"}-${i}`}
+            index={i + 1}
+            name={place.name}
+            onDelete={() => confirmDelete(place)}
+          />
         ))}
 
-        {/* Add New Company Input */}
-        {companies.length < 3 && (
-          <Box
-            sx={{
-              width: "100%",
-              display: "flex",
-              gap: 2,
-              alignItems: "flex-end",
-            }}
-          >
-            <TextField
-              fullWidth
-              placeholder="Add company name"
-              variant="standard"
-              value={newCompanyName}
-              onChange={(e) => setNewCompanyName(e.target.value)}
-              onKeyPress={(e) => e.key === "Enter" && handleAddCompany()}
+        {workPlaces.length >= MAX_WORK_PLACES ? (
+          <MaxNotice text="Maximum 3 work places added" />
+        ) : (
+          <SectionCard>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 40,
+                  flexShrink: 0,
+                  borderRadius: "12px",
+                  display: "grid",
+                  placeItems: "center",
+                  background: withAlpha(ORANGE, 0.14),
+                  color: ORANGE,
+                }}
+              >
+                <Icon icon="ph:buildings-fill" width={22} />
+              </Box>
+              <Box
+                component="input"
+                type="text"
+                value={companyName}
+                placeholder="Company name (min. 4 chars)"
+                aria-label="Company name"
+                autoComplete="organization"
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setCompanyName(e.target.value)
+                }
+                onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === "Enter") handleAdd();
+                }}
+                sx={{ ...fieldSx, flex: 1, minWidth: 0 }}
+              />
+            </Box>
+
+            <ButtonBase
+              onClick={handleAdd}
+              disabled={isSaving}
               sx={{
-                "& .MuiInput-underline:before": {
-                  borderBottomColor: theme.palette.grey[300],
-                },
-                "& .MuiInput-underline:after": {
-                  borderBottomColor: theme.palette.primary.main,
-                },
-                "& .MuiInput-underline:hover:not(.Mui-disabled):before": {
-                  borderBottomColor: theme.palette.grey[400],
-                },
-              }}
-            />
-            <Button
-              variant="contained"
-              onClick={handleAddCompany}
-              disabled={!newCompanyName.trim()}
-              sx={{
-                backgroundColor: theme.palette.primary.main,
-                color: "white",
-                borderRadius: "8px",
-                padding: "8px 16px",
-                minWidth: "80px",
-                height: "40px",
-                textTransform: "none",
-                fontWeight: 600,
-                "&:hover": {
-                  backgroundColor: theme.palette.primary.dark,
-                },
-                "&:disabled": {
-                  backgroundColor: theme.palette.grey[400],
-                },
+                mt: 1.5,
+                width: "100%",
+                height: 46,
+                borderRadius: "12px",
+                background: ORANGE,
+                color: "#FFFFFF",
+                fontFamily: tokens.font.sans,
+                fontWeight: 700,
+                fontSize: 15,
+                gap: 1,
+                "&:hover": { filter: "brightness(1.06)" },
               }}
             >
-              Add
-            </Button>
-          </Box>
+              {isSaving ? (
+                <CircularProgress size={20} sx={{ color: "#FFFFFF" }} />
+              ) : (
+                <>
+                  <Icon icon="ph:plus-bold" width={16} />
+                  Add Work Place
+                </>
+              )}
+            </ButtonBase>
+          </SectionCard>
         )}
       </Box>
 
-      {/* Next Button */}
-      <Button
-        variant="contained"
-        onClick={handleNext}
-        disabled={isSaving}
-        fullWidth
-        sx={{
-          backgroundColor: theme.palette.primary.main,
-          color: "white",
-          borderRadius: "40px",
-          textTransform: "capitalize",
-          padding: "10px",
-          height: "60px",
-          marginTop: 6,
-          maxWidth: "400px",
-          "&:hover": {
-            backgroundColor: theme.palette.primary.dark,
-          },
-          "&:disabled": {
-            backgroundColor: theme.palette.grey[400],
-          },
-        }}
-      >
-        {isSaving ? (
-          <Icon
-            icon="material-symbols:autorenew"
-            style={{
-              animation: "spin 1s linear infinite",
-              fontSize: "20px",
-            }}
-          />
-        ) : isEditMode ? (
-          "Update"
-        ) : (
-          "Next"
-        )}
-      </Button>
+      {!isEditMode && (
+        <Box sx={{ mt: 4 }}>
+          <OnboardingCTA onClick={goNext}>{"Continue" + ARROW}</OnboardingCTA>
+        </Box>
+      )}
     </Box>
   );
 };

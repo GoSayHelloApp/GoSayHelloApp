@@ -11,9 +11,10 @@ import { listTokens as tokens } from "../events/listTokens";
 
 const Auth: React.FC = () => {
   const [searchParams] = useSearchParams();
-  // 0 = Sign Up, 1 = Login — preserved from previous behavior
+  // 0 = Create account, 1 = Sign in. Opens on "Create account" like the iOS app;
+  // ?signin=1 (or the old ?signup=0) opens straight on "Sign in".
   const [value, setValue] = useState(
-    searchParams.get("signup") === "1" ? 0 : 1
+    searchParams.get("signin") === "1" || searchParams.get("signup") === "0" ? 1 : 0
   );
 
   const isSignup = value === 0;

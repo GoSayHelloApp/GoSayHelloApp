@@ -1,21 +1,7 @@
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  Box,
-  Typography,
-  TextField,
-  Button,
-  useTheme,
-  Autocomplete,
-  Menu,
-  MenuItem,
-  ListItemIcon,
-  ListItemText,
-  IconButton,
-  FormControl,
-  Select,
-  InputLabel,
-} from "@mui/material";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Box, ButtonBase } from "@mui/material";
 import { Icon } from "@iconify/react";
+import { Loader } from "@googlemaps/js-api-loader";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../../redux/store";
 import {
@@ -24,561 +10,676 @@ import {
   useGetAccountSettingInformationMutation,
 } from "../../services/appconfiguration/configApi";
 import { userSelector } from "../../services/auth/authSelectors";
-import { debounce } from "lodash";
+import {
+  ARROW,
+  AccentTitle,
+  ORANGE,
+  OnboardingCTA,
+  OnboardingHeader,
+  SectionCard,
+  fieldSx,
+  useOnboardingAlert,
+} from "../../components/onboarding/OnboardingKit";
+import { listTokens as tokens } from "../events/listTokens";
+
+/**
+ * Business profile (iOS BusinessInfoVCV): address (Google Places) + who can see it,
+ * description (300 chars), website, category chips, institution (category 1 only).
+ * Every field is optional.
+ */
+
+const C = tokens.color;
+const MAX_DESC = 300;
 
 interface School {
   id: number;
   institute_name: string;
 }
 
-interface AddressPrivacyOption {
-  id: number;
-  label: string;
-  description: string;
+type CardKey = "address" | "description" | "website" | "institution";
+
+const FALLBACK_BUSINESS_TYPES = [
+  { id: 1, name: "University/School", is_show: 1 },
+  { id: 2, name: "Other", is_show: 1 },
+];
+
+/** host part of a URL ("https://a.b/c" → "a.b") */
+const hostOf = (url: string) =>
+  url
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+    .split(/[/?#]/)[0];
+
+const isEmptyWebsite = (url: string) => {
+  const t = url.trim();
+  return t === "" || t.toLowerCase() === "https://";
+};
+
+const hostLooksValid = (url: string) => {
+  const host = hostOf(url);
+  return host.includes(".") && !host.startsWith(".") && !host.endsWith(".");
+};
+
+const errorMessage = (err: unknown) => {
+  const e = err as { data?: { message?: string }; message?: string } | undefined;
+  return e?.data?.message || e?.message || "Something went wrong. Please try again.";
+};
+
+/* ---------------------------------------------------------------- dropdown */
+
+const dropdownSx = {
+  position: "absolute" as const,
+  top: "calc(100% + 6px)",
+  left: 0,
+  right: 0,
+  zIndex: 20,
+  maxHeight: 240,
+  overflowY: "auto" as const,
+  background: C.raised,
+  border: `1px solid ${C.line}`,
+  borderRadius: "14px",
+  boxShadow: tokens.shadow.lift,
+  py: 0.5,
+};
+
+function DropdownRow({
+  icon,
+  text,
+  onPick,
+}: {
+  icon: string;
+  text: string;
+  onPick: () => void;
+}) {
+  return (
+    <ButtonBase
+      // pick on mousedown so the input's blur doesn't close the list first
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onPick();
+      }}
+      sx={{
+        width: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-start",
+        gap: 1.25,
+        px: 1.75,
+        py: 1.25,
+        textAlign: "left",
+        color: C.inkPrimary,
+        fontFamily: tokens.font.sans,
+        fontSize: 14,
+        "&:hover": { background: "rgba(255,255,255,0.05)" },
+      }}
+    >
+      <Icon icon={icon} width={18} color={ORANGE} style={{ flexShrink: 0 }} />
+      <Box sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+        {text}
+      </Box>
+    </ButtonBase>
+  );
 }
 
+/* ------------------------------------------------------------------ screen */
+
 const BusinessInfo: React.FC = () => {
-  const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isEditMode = searchParams.get("mode") === "edit";
+  const showAlert = useOnboardingAlert();
 
-  // Redux selectors
   const user = useAppSelector(userSelector);
+  const businessTypesConfig = useAppSelector((s) => s.appConfig.businessTypes);
+  const privacyPolicy = useAppSelector((s) => s.appConfig.privacyPolicy);
 
-  // API mutations
-  const [getEducationalInstitutes, { data: schoolsData, isLoading: isSearching }] =
-    useGetEducationalInstitutesMutation();
+  const [getEducationalInstitutes] = useGetEducationalInstitutesMutation();
   const [saveUserPersonalInformation] = useSaveUserPersonalInformationMutation();
   const [getAccountSettingInformation] = useGetAccountSettingInformationMutation();
 
-  // Local state
+  // address
+  const [address, setAddress] = useState("");
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [predictions, setPredictions] = useState<
+    google.maps.places.AutocompletePrediction[]
+  >([]);
+  const [showPredictions, setShowPredictions] = useState(false);
+  const [audienceId, setAudienceId] = useState<number | null>(null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+
+  // other fields
   const [description, setDescription] = useState("");
-  const [websiteLink, setWebsiteLink] = useState("");
-  const [businessType, setBusinessType] = useState<number | "">("");
-  const [selectedSchool, setSelectedSchool] = useState<School | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<School[]>([]);
+  const [website, setWebsite] = useState("");
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [institutes, setInstitutes] = useState<School[]>([]);
+  const [institute, setInstitute] = useState<School | null>(null);
+  const [instQuery, setInstQuery] = useState("");
+  const [instFocused, setInstFocused] = useState(false);
+
+  const [highlight, setHighlight] = useState<CardKey | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Address privacy menu
-  const [addressMenuAnchor, setAddressMenuAnchor] = useState<null | HTMLElement>(null);
-  const [selectedAddressPrivacy, setSelectedAddressPrivacy] = useState<AddressPrivacyOption | null>(null);
+  const acService = useRef<google.maps.places.AutocompleteService | null>(null);
+  const placesService = useRef<google.maps.places.PlacesService | null>(null);
+  const placesDiv = useRef<HTMLDivElement>(null);
 
-  const addressPrivacyOptions: AddressPrivacyOption[] = [
-    { id: 1, label: "Only Me", description: "Only you can see this information" },
-    { id: 3, label: "Public", description: "Everyone can see this information" },
-    { id: 2, label: "Connections", description: "Your connections can see this information" },
-  ];
+  const businessTypes = useMemo(() => {
+    const shown = (businessTypesConfig ?? []).filter((b) => b.is_show === 1);
+    return shown.length ? shown : FALLBACK_BUSINESS_TYPES;
+  }, [businessTypesConfig]);
 
-  const businessTypeOptions = [
-    { id: 1, label: "University/School" },
-    { id: 2, label: "Other" },
-  ];
+  const audiences = useMemo(() => privacyPolicy ?? [], [privacyPolicy]);
+  const effectiveAudienceId = audienceId ?? audiences[0]?.id ?? null;
+  const audienceText =
+    audiences.find((a) => a.id === effectiveAudienceId)?.audience ?? "Everyone";
 
-  // Debounced search function for schools
-  const debouncedSearch = useCallback(
-    debounce(async (query: string) => {
-      if (!query.trim() || !user?.id) {
-        setSearchResults([]);
-        return;
-      }
+  const preferencesRule = () =>
+    navigate(
+      (user?.UserPreferences?.length ?? 0) >= 3 ? "/nearby" : "/preferences",
+    );
 
-      try {
-        const response = await getEducationalInstitutes({ user_id: user.id }).unwrap();
-        if (response.success && response.EducationalInstitutes) {
-          // Filter schools based on search query
-          const filteredSchools = response.EducationalInstitutes.filter((school: School) =>
-            school.institute_name.toLowerCase().includes(query.toLowerCase())
+  /* Google Places (same loader options as components/AddressAutocomplete) */
+  useEffect(() => {
+    let cancelled = false;
+    const loader = new Loader({
+      apiKey: process.env.REACT_APP_GOOGLE_MAP_API as string,
+      version: "weekly",
+      libraries: ["places"],
+    });
+    loader
+      .importLibrary("places")
+      .then(() => {
+        if (cancelled) return;
+        acService.current = new google.maps.places.AutocompleteService();
+        if (placesDiv.current) {
+          placesService.current = new google.maps.places.PlacesService(
+            placesDiv.current,
           );
-          setSearchResults(filteredSchools);
-        } else {
-          setSearchResults([]);
         }
-      } catch (error) {
-        console.error("Error fetching schools:", error);
-        setSearchResults([]);
-      }
-    }, 500),
-    [getEducationalInstitutes, user?.id]
-  );
-
-  // Fetch existing user data if in edit mode
-  useEffect(() => {
-    if (isEditMode && user?.id) {
-      const fetchUserData = async () => {
-        try {
-          const response = await getAccountSettingInformation({ user_id: user.id }).unwrap();
-          console.log("API Response:", response);
-          if (response.success && response.user_information) {
-            const userData = response.user_information;
-            console.log("User Data:", userData);
-
-            // Check if AddressInformation exists and has data
-            if (userData.AddressInformation && userData.AddressInformation.success) {
-              const addressData = userData.AddressInformation;
-              console.log("Address Data:", addressData);
-
-              // Pre-fill form with existing data from AddressInformation
-              if (addressData.description) {
-                console.log("Setting description:", addressData.description);
-                setDescription(addressData.description);
-              }
-              if (addressData.website_link) {
-                console.log("Setting website:", addressData.website_link);
-                setWebsiteLink(addressData.website_link);
-              }
-              if (addressData.business_type_id) {
-                console.log("Setting business type:", addressData.business_type_id);
-                setBusinessType(addressData.business_type_id);
-              }
-              if (addressData.institute_id) {
-                console.log("Setting school:", addressData.institute_id, addressData.school_name);
-                // Set the selected school using institute_id
-                setSelectedSchool({ id: addressData.institute_id, institute_name: addressData.school_name || "" });
-                setSearchQuery(addressData.school_name || "");
-              }
-              if (addressData.address_audience) {
-                console.log("Setting address audience:", addressData.address_audience);
-                const privacyOption = addressPrivacyOptions.find((opt) => opt.id === addressData.address_audience);
-                if (privacyOption) setSelectedAddressPrivacy(privacyOption);
-              }
-            } else {
-              console.log("No AddressInformation found or not successful");
-            }
-          }
-        } catch (error) {
-          console.error("Error fetching user data:", error);
-        }
-      };
-      fetchUserData();
-    }
-  }, [isEditMode, user?.id, getAccountSettingInformation]);
-
-  // Cleanup debounced function
-  useEffect(() => {
+      })
+      .catch((e) => console.error("Google Places failed to load", e));
     return () => {
-      debouncedSearch.cancel();
+      cancelled = true;
     };
-  }, [debouncedSearch]);
+  }, []);
 
-  // Handle search input change
-  const handleSearchChange = (newValue: string) => {
-    setSearchQuery(newValue);
-    debouncedSearch(newValue);
-  };
-
-  // Handle school selection
-  const handleSchoolSelect = (school: School | null) => {
-    setSelectedSchool(school);
-    if (school) {
-      setSearchQuery(school.institute_name);
-    }
-  };
-
-  // Handle address privacy menu
-  const handleAddressMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setAddressMenuAnchor(event.currentTarget);
-  };
-
-  const handleAddressMenuClose = () => {
-    setAddressMenuAnchor(null);
-  };
-
-  const handleAddressPrivacySelect = (option: AddressPrivacyOption) => {
-    setSelectedAddressPrivacy(option);
-    handleAddressMenuClose();
-  };
-
-  // Handle save
-  const handleSave = async () => {
+  /* prefill from saved business info */
+  useEffect(() => {
     if (!user?.id) return;
+    getAccountSettingInformation({ user_id: user.id })
+      .unwrap()
+      .then((response) => {
+        const a = response?.user_information?.AddressInformation;
+        if (!response?.success || !a?.success) return;
+        if (a.address) {
+          setAddress(a.address);
+          // a saved address counts as already picked
+          setLat(Number(a.address_lat) || 0);
+          setLng(Number(a.address_long) || 0);
+        }
+        if (a.description) setDescription(String(a.description).slice(0, MAX_DESC));
+        if (a.website_link) setWebsite(a.website_link);
+        if (a.business_type_id) setCategoryId(Number(a.business_type_id));
+        if (a.institute_id) {
+          setInstitute({ id: a.institute_id, institute_name: a.school_name || "" });
+          setInstQuery(a.school_name || "");
+        }
+        if (a.address_audience) setAudienceId(Number(a.address_audience));
+      })
+      .catch((e) => console.error("Error fetching business info", e));
+  }, [user?.id, getAccountSettingInformation]);
+
+  /* institutes list (only needed for category 1) */
+  useEffect(() => {
+    if (categoryId !== 1 || !user?.id || institutes.length) return;
+    getEducationalInstitutes({ user_id: user.id })
+      .unwrap()
+      .then((r) => {
+        if (r?.success && r.EducationalInstitutes) setInstitutes(r.EducationalInstitutes);
+      })
+      .catch((e) => console.error("Error fetching institutes", e));
+  }, [categoryId, user?.id, institutes.length, getEducationalInstitutes]);
+
+  const instMatches = useMemo(() => {
+    const q = instQuery.trim().toLowerCase();
+    if (!q || (institute && institute.institute_name === instQuery)) return [];
+    return institutes
+      .filter((s) => s.institute_name.toLowerCase().includes(q))
+      .slice(0, 30);
+  }, [instQuery, institutes, institute]);
+
+  /* ---------------------------------------------------------- handlers */
+
+  const onAddressChange = (text: string) => {
+    setAddress(text);
+    setLat(null);
+    setLng(null);
+    if (highlight === "address") setHighlight(null);
+    if (!text.trim() || !acService.current) {
+      setPredictions([]);
+      setShowPredictions(false);
+      return;
+    }
+    acService.current.getPlacePredictions({ input: text }, (results) => {
+      setPredictions(results ?? []);
+      setShowPredictions(!!results?.length);
+    });
+  };
+
+  const pickPrediction = (p: google.maps.places.AutocompletePrediction) => {
+    setShowPredictions(false);
+    setPredictions([]);
+    setAddress(p.description);
+    const ps = placesService.current;
+    if (!ps) return;
+    ps.getDetails(
+      { placeId: p.place_id, fields: ["geometry", "formatted_address", "name"] },
+      (place, status) => {
+        if (status !== google.maps.places.PlacesServiceStatus.OK || !place) return;
+        setAddress(place.formatted_address || place.name || p.description);
+        if (place.geometry?.location) {
+          setLat(place.geometry.location.lat());
+          setLng(place.geometry.location.lng());
+        }
+      },
+    );
+  };
+
+  const fail = (
+    card: CardKey,
+    title: string,
+    message: string,
+    style: "warning" | "error" = "warning",
+  ) => {
+    setHighlight(card);
+    showAlert({ title, message, style });
+  };
+
+  const handleSave = async () => {
+    if (!user?.id || isSaving) return;
+    const addr = address.trim();
+    const desc = description.trim();
+    const web = website.trim();
+
+    if (addr && (lat === null || lng === null)) {
+      return fail("address", "Select Address", "Please pick your address from the suggestions list.");
+    }
+    if (description.length > MAX_DESC) {
+      return fail("description", "Description Too Long", "Description must be 300 characters or less.");
+    }
+    if (!isEmptyWebsite(web) && !hostLooksValid(web)) {
+      return fail(
+        "website",
+        "Invalid Website URL",
+        "Please enter a valid website URL (e.g. https://yourbusiness.com)",
+        "error",
+      );
+    }
+    if (categoryId === 1 && !institute) {
+      return fail("institution", "Select Institution", "Please select a school or university from the list.");
+    }
+    setHighlight(null);
+
+    // is_public=0 is always appended once by the configApi mutation itself, so it isn't passed here
+    const params: Parameters<typeof saveUserPersonalInformation>[0] = {
+      information_type: 4,
+      user_id: user.id,
+      country_id: 1,
+      country_name: "country_namefix",
+      state: "statefix",
+      city: "cityfix",
+      address: addr,
+      description: desc,
+      website_link: isEmptyWebsite(web) ? "" : web,
+      address_lat: addr ? lat ?? 0 : 0,
+      address_long: addr ? lng ?? 0 : 0,
+    };
+    if (!addr) params.update_address = 1;
+    if (categoryId !== null) params.business_type_id = categoryId;
+    if (effectiveAudienceId !== null) params.address_audience = effectiveAudienceId;
+    if (categoryId === 1 && institute) params.education_id = institute.id;
 
     setIsSaving(true);
     try {
-      const params: any = {
-        information_type: 4,
-        user_id: user.id,
-        is_public: 0,
-        update_address: 1,
-        // Business info parameters
-        address_audience: selectedAddressPrivacy ? selectedAddressPrivacy.id : "",
-        business_type_id: businessType || "",
-        description: description || "",
-        website_link: websiteLink || "",
-        education_id: selectedSchool ? selectedSchool.id : "",
-        // Location parameters
-        address_lat: 0.0,
-        address_long: 0.0,
-        city: "cityfix",
-        country_id: 1,
-        country_name: "country_namefix",
-        state: "statefix",
-      };
-
-      console.log("API params:", params);
-
       const response = await saveUserPersonalInformation(params).unwrap();
-
-      if (response.success) {
-        console.log("Business info saved successfully:", response);
-        if (isEditMode) {
-          navigate("/nearby?tab=people");
-        } else {
-          navigate("/preferences");
-        }
+      if (response?.success) {
+        if (isEditMode) navigate(-1);
+        else preferencesRule();
       } else {
-        console.error("Failed to save business info:", response);
+        showAlert({
+          title: "Save Failed",
+          message: response?.message || "Something went wrong. Please try again.",
+          style: "error",
+        });
       }
-    } catch (error) {
-      console.error("Error saving business info:", error);
+    } catch (err) {
+      showAlert({ title: "Save Failed", message: errorMessage(err), style: "error" });
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Handle skip
-  const handleSkip = () => {
-    if (isEditMode) {
-      navigate("/nearby?tab=people");
-    } else {
-      navigate("/preferences");
-    }
-  };
+  /* ------------------------------------------------------------- render */
+
+  const websiteValid = !isEmptyWebsite(website) && hostLooksValid(website);
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        width: "100vw",
-        backgroundColor: theme.palette.background.default,
-        padding: "20px",
-      }}
-    >
-      {/* Title */}
-      <Typography
-        variant="h4"
-        component="h1"
-        sx={{
-          color: theme.palette.grey[800],
-          fontWeight: 600,
-          marginBottom: 2,
-          textAlign: "center",
-        }}
-      >
-        {isEditMode ? "Edit Business Info" : "Business Info"}
-      </Typography>
+    <Box sx={{ width: "100%", minWidth: 0 }}>
+      <OnboardingHeader
+        variant="large"
+        title={<AccentTitle plain="Business " accent="Profile" />}
+        subtitle="Set up your business presence"
+        onBack={isEditMode ? () => navigate(-1) : undefined}
+        onSkip={isEditMode ? undefined : preferencesRule}
+        skipLabel="Skip →"
+      />
 
-      {/* Form Container */}
-      <Box
-        sx={{
-          width: "100%",
-          maxWidth: "400px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-          alignItems: "center",
-        }}
-      >
-        {/* Address Field with Privacy Options */}
-        <Box sx={{ width: "100%", position: "relative" }}>
-          <Typography
-            variant="body1"
-            sx={{
-              fontWeight: 600,
-              marginBottom: 1,
-              color: theme.palette.text.primary,
-            }}
-          >
-            Address
-          </Typography>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        {/* ADDRESS */}
+        <SectionCard label="Address" icon="ph:map-pin-fill" highlight={highlight === "address"}>
+          <Box sx={{ position: "relative" }}>
+            <Box
+              component="input"
+              value={address}
+              placeholder="Search your business address"
+              autoComplete="off"
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => onAddressChange(e.target.value)}
+              onFocus={() => predictions.length > 0 && setShowPredictions(true)}
+              onBlur={() => setShowPredictions(false)}
+              sx={fieldSx}
+            />
+            {showPredictions && predictions.length > 0 && (
+              <Box sx={dropdownSx}>
+                <Box sx={{ display: "flex", justifyContent: "flex-end", px: 0.5 }}>
+                  <ButtonBase
+                    aria-label="Close suggestions"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setShowPredictions(false);
+                    }}
+                    sx={{ width: 28, height: 28, borderRadius: "50%", color: C.inkSecondary }}
+                  >
+                    <Icon icon="ph:x-bold" width={14} />
+                  </ButtonBase>
+                </Box>
+                {predictions.map((p) => (
+                  <DropdownRow
+                    key={p.place_id}
+                    icon="ph:map-pin-fill"
+                    text={p.description}
+                    onPick={() => pickPrediction(p)}
+                  />
+                ))}
+              </Box>
+            )}
+          </Box>
 
-          {/* Clickable Address Field */}
-          <Box
+          <ButtonBase
+            onClick={() => setPrivacyOpen((o) => !o)}
             sx={{
-              width: "100%",
-              height: "56px",
-              borderRadius: "8px",
-              border: `1px solid ${theme.palette.grey[300]}`,
+              mt: 1.25,
               display: "flex",
               alignItems: "center",
-              justifyContent: "space-between",
-              padding: "0 16px",
-              cursor: "pointer",
-              "&:hover": {
-                borderColor: theme.palette.primary.main,
-              },
-            }}
-            onClick={handleAddressMenuOpen}
-          >
-            <Typography
-              variant="body1"
-              color={selectedAddressPrivacy ? "text.primary" : "text.secondary"}
-              sx={{ fontWeight: selectedAddressPrivacy ? 500 : 400 }}
-            >
-              {selectedAddressPrivacy ? selectedAddressPrivacy.label : "Address"}
-            </Typography>
-            <Icon icon="mdi:dots-vertical" fontSize={20} color={theme.palette.grey[600]} />
-          </Box>
-        </Box>
-
-        {/* Address Privacy Menu */}
-        <Menu
-          anchorEl={addressMenuAnchor}
-          open={Boolean(addressMenuAnchor)}
-          onClose={handleAddressMenuClose}
-          PaperProps={{
-            sx: {
-              mt: 1,
-              minWidth: 250,
-              boxShadow: theme.shadows[3],
+              gap: 1,
+              px: 0.5,
+              py: 0.5,
               borderRadius: 2,
-              border: `2px solid ${theme.palette.primary.main}`,
-            },
-          }}
-        >
-          {addressPrivacyOptions.map((option) => (
-            <MenuItem
-              key={option.id}
-              onClick={() => handleAddressPrivacySelect(option)}
+              color: C.inkSecondary,
+              fontFamily: tokens.font.sans,
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            <Icon icon="ph:lock-simple-fill" width={15} color={ORANGE} />
+            {audienceText}
+            <Icon
+              icon="ph:caret-down-bold"
+              width={13}
+              style={{
+                transition: "transform 160ms ease",
+                transform: privacyOpen ? "rotate(180deg)" : "none",
+              }}
+            />
+          </ButtonBase>
+
+          {privacyOpen && (
+            <Box
               sx={{
-                py: 1.5,
-                px: 2,
-                backgroundColor: "transparent",
-                "&:hover": {
-                  backgroundColor: theme.palette.primary.lighter,
-                },
-                "&.Mui-selected": {
-                  backgroundColor: "transparent",
-                },
-                "&.Mui-selected:hover": {
-                  backgroundColor: theme.palette.primary.lighter,
-                },
+                mt: 1,
+                p: 1.5,
+                borderRadius: "14px",
+                background: C.iosFieldBg,
+                border: `1px solid rgba(255,255,255,0.08)`,
               }}
             >
               <Box
                 sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  width: "100%",
+                  fontFamily: tokens.font.sans,
+                  fontWeight: 700,
+                  fontSize: 14,
+                  color: C.inkPrimary,
+                  mb: 1,
                 }}
               >
-                <Typography
-                  variant="body1"
-                  sx={{
-                    fontWeight: 500,
-                    color: theme.palette.text.primary,
-                  }}
-                >
-                  {option.label}
-                </Typography>
-
-                {/* Radio Button */}
-                <Box
-                  sx={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: "50%",
-                    border: `2px solid ${theme.palette.grey[400]}`,
-                    backgroundColor:
-                      selectedAddressPrivacy?.id === option.id ? theme.palette.primary.main : "transparent",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {selectedAddressPrivacy?.id === option.id && (
+                Who can see your address?
+              </Box>
+              {audiences.length === 0 && (
+                <Box sx={{ fontSize: 13, color: C.inkMuted }}>Everyone</Box>
+              )}
+              {audiences.map((a) => {
+                const on = a.id === effectiveAudienceId;
+                return (
+                  <ButtonBase
+                    key={a.id}
+                    onClick={() => {
+                      setAudienceId(a.id);
+                      setPrivacyOpen(false);
+                    }}
+                    sx={{
+                      width: "100%",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 1,
+                      py: 1,
+                      px: 0.5,
+                      borderRadius: 2,
+                      color: C.inkPrimary,
+                      fontFamily: tokens.font.sans,
+                      fontSize: 14,
+                      fontWeight: on ? 700 : 500,
+                      textAlign: "left",
+                    }}
+                  >
+                    {a.audience}
                     <Box
                       sx={{
-                        width: 8,
-                        height: 8,
+                        width: 20,
+                        height: 20,
+                        flexShrink: 0,
                         borderRadius: "50%",
-                        backgroundColor: "white",
+                        border: `2px solid ${on ? ORANGE : "rgba(255,255,255,0.3)"}`,
+                        display: "grid",
+                        placeItems: "center",
                       }}
-                    />
-                  )}
-                </Box>
-              </Box>
-            </MenuItem>
-          ))}
-        </Menu>
-
-        {/* Description Field */}
-        <TextField
-          fullWidth
-          placeholder="Description"
-          variant="outlined"
-          multiline
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          sx={{
-            "& .MuiOutlinedInput-root": {
-              borderRadius: "8px",
-              backgroundColor: theme.palette.background.paper,
-              "&:hover .MuiOutlinedInput-notchedOutline": {
-                borderColor: theme.palette.primary.main,
-              },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                borderColor: theme.palette.primary.main,
-              },
-            },
-          }}
-        />
-
-        {/* Website Link Field */}
-        <TextField
-          fullWidth
-          placeholder="Website Link(start with https://)"
-          variant="outlined"
-          value={websiteLink}
-          onChange={(e) => setWebsiteLink(e.target.value)}
-          sx={{
-            "& .MuiOutlinedInput-root": {
-              borderRadius: "8px",
-              backgroundColor: theme.palette.background.paper,
-              "&:hover .MuiOutlinedInput-notchedOutline": {
-                borderColor: theme.palette.primary.main,
-              },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                borderColor: theme.palette.primary.main,
-              },
-            },
-          }}
-        />
-
-        {/* Business Type Selection */}
-        <FormControl fullWidth required>
-          <InputLabel>Select Business Type</InputLabel>
-          <Select
-            value={businessType}
-            onChange={(e) => setBusinessType(e.target.value as number)}
-            label="Select Business Type"
-            sx={{
-              borderRadius: "8px",
-              backgroundColor: theme.palette.background.paper,
-              "&:hover .MuiOutlinedInput-notchedOutline": {
-                borderColor: theme.palette.primary.main,
-              },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                borderColor: theme.palette.primary.main,
-              },
-            }}
-          >
-            {businessTypeOptions.map((option) => (
-              <MenuItem key={option.id} value={option.id}>
-                {option.label}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-
-        {/* School/University Search Field */}
-        <Autocomplete
-          fullWidth
-          options={searchResults}
-          getOptionLabel={(option) => option.institute_name}
-          loading={isSearching}
-          inputValue={searchQuery}
-          onInputChange={(_, newValue) => {
-            handleSearchChange(newValue);
-          }}
-          onChange={(_, newValue) => {
-            handleSchoolSelect(newValue);
-          }}
-          value={selectedSchool}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              placeholder="Search School/University"
-              variant="outlined"
-              sx={{
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: "8px",
-                  backgroundColor: theme.palette.background.paper,
-                  "&:hover .MuiOutlinedInput-notchedOutline": {
-                    borderColor: theme.palette.primary.main,
-                  },
-                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                    borderColor: theme.palette.primary.main,
-                  },
-                },
-              }}
-            />
-          )}
-          renderOption={(props, option) => (
-            <Box component="li" {...props}>
-              <Typography variant="body1">{option.institute_name}</Typography>
+                    >
+                      {on && (
+                        <Box sx={{ width: 10, height: 10, borderRadius: "50%", background: ORANGE }} />
+                      )}
+                    </Box>
+                  </ButtonBase>
+                );
+              })}
             </Box>
           )}
-          noOptionsText="No schools found"
-        />
-      </Box>
+        </SectionCard>
 
-      {/* Buttons Container */}
-      <Box
-        sx={{
-          width: "100%",
-          maxWidth: "400px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 2,
-          marginTop: 4,
-          alignItems: "flex-end",
-        }}
-      >
-        {/* Save Button */}
-        <Button
-          variant="contained"
-          onClick={handleSave}
-          disabled={isSaving || !businessType || !selectedAddressPrivacy}
-          sx={{
-            backgroundColor: theme.palette.primary.main,
-            color: "white",
-            borderRadius: "full",
-            textTransform: "capitalize",
-            padding: "8px 16px",
-            minWidth: "80px",
-            height: "40px",
-            fontWeight: 600,
-          }}
+        {/* ABOUT YOUR BUSINESS */}
+        <SectionCard
+          label="About your business"
+          icon="ph:text-align-left"
+          highlight={highlight === "description"}
         >
-          {isSaving ? (
-            <Icon
-              icon="material-symbols:autorenew"
-              style={{
-                animation: "spin 1s linear infinite",
-                fontSize: "20px",
+          <Box
+            component="textarea"
+            value={description}
+            placeholder="Tell people what makes your business special..."
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+              setDescription(e.target.value.slice(0, MAX_DESC));
+              if (highlight === "description") setHighlight(null);
+            }}
+            rows={4}
+            sx={{
+              ...fieldSx,
+              height: "auto",
+              minHeight: 80,
+              py: 1.5,
+              resize: "vertical",
+              lineHeight: 1.5,
+              display: "block",
+            }}
+          />
+          <Box
+            sx={{
+              mt: 0.75,
+              textAlign: "right",
+              fontFamily: tokens.font.sans,
+              fontSize: 12,
+              fontWeight: 600,
+              color: description.length >= 280 ? ORANGE : C.inkMuted,
+            }}
+          >
+            {description.length} / {MAX_DESC}
+          </Box>
+        </SectionCard>
+
+        {/* WEBSITE */}
+        <SectionCard label="Website" icon="ph:link" highlight={highlight === "website"}>
+          <Box sx={{ position: "relative" }}>
+            <Box
+              component="input"
+              type="url"
+              inputMode="url"
+              autoCapitalize="none"
+              value={website}
+              placeholder="https://yourbusiness.com"
+              onFocus={() => !website && setWebsite("https://")}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                setWebsite(e.target.value);
+                if (highlight === "website") setHighlight(null);
               }}
+              sx={{ ...fieldSx, pr: 5 }}
             />
-          ) : (
-            "Save"
-          )}
-        </Button>
+            {websiteValid && (
+              <Box
+                sx={{
+                  position: "absolute",
+                  right: 14,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  display: "flex",
+                  color: ORANGE,
+                }}
+              >
+                <Icon icon="ph:compass-fill" width={20} />
+              </Box>
+            )}
+          </Box>
+        </SectionCard>
 
-        {/* Skip Button */}
-        <Button
-          variant="outlined"
-          onClick={handleSkip}
-          fullWidth
-          sx={{
-            backgroundColor: theme.palette.primary.main,
-            color: "white",
-            borderRadius: "40px",
-            textTransform: "capitalize",
-            padding: "10px",
-            height: "40px",
-            fontWeight: 600,
-          }}
-        >
-          {isEditMode ? "Back" : "Skip"}
-        </Button>
+        {/* CATEGORY */}
+        <SectionCard label="Category" icon="ph:tag-fill" sx={{ minWidth: 0, overflow: "hidden" }}>
+          <Box
+            sx={{
+              display: "flex",
+              gap: 1,
+              overflowX: "auto",
+              scrollbarWidth: "none",
+              "&::-webkit-scrollbar": { display: "none" },
+            }}
+          >
+            {businessTypes.map((b) => {
+              const on = categoryId === b.id;
+              return (
+                <ButtonBase
+                  key={b.id}
+                  onClick={() => {
+                    setCategoryId(b.id);
+                    if (highlight === "institution") setHighlight(null);
+                  }}
+                  sx={{
+                    flexShrink: 0,
+                    height: 44,
+                    px: 2.25,
+                    borderRadius: "22px",
+                    whiteSpace: "nowrap",
+                    fontFamily: tokens.font.sans,
+                    fontWeight: 600,
+                    fontSize: 14,
+                    background: on ? ORANGE : C.iosFieldBg,
+                    color: on ? "#FFFFFF" : C.inkPrimary,
+                    border: `1px solid ${on ? ORANGE : "rgba(255,255,255,0.08)"}`,
+                    transition: "background 160ms ease",
+                  }}
+                >
+                  {b.name}
+                </ButtonBase>
+              );
+            })}
+          </Box>
+        </SectionCard>
+
+        {/* INSTITUTION (category 1 only) */}
+        {categoryId === 1 && (
+          <SectionCard
+            label="Institution"
+            icon="ph:graduation-cap-fill"
+            highlight={highlight === "institution"}
+          >
+            <Box sx={{ position: "relative" }}>
+              <Box
+                component="input"
+                value={instQuery}
+                placeholder="Search school or university..."
+                autoComplete="off"
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  setInstQuery(e.target.value);
+                  setInstitute(null);
+                  if (highlight === "institution") setHighlight(null);
+                }}
+                onFocus={() => setInstFocused(true)}
+                onBlur={() => setInstFocused(false)}
+                sx={fieldSx}
+              />
+              {instFocused && instMatches.length > 0 && (
+                <Box sx={dropdownSx}>
+                  {instMatches.map((s) => (
+                    <DropdownRow
+                      key={s.id}
+                      icon="ph:buildings-fill"
+                      text={s.institute_name}
+                      onPick={() => {
+                        setInstitute(s);
+                        setInstQuery(s.institute_name);
+                        setInstFocused(false);
+                      }}
+                    />
+                  ))}
+                </Box>
+              )}
+            </Box>
+          </SectionCard>
+        )}
       </Box>
+
+      <Box sx={{ mt: 3 }}>
+        <OnboardingCTA onClick={handleSave} loading={isSaving}>
+          {(isEditMode ? "Save Changes" : "Save & Continue") + ARROW}
+        </OnboardingCTA>
+      </Box>
+
+      <div ref={placesDiv} style={{ display: "none" }} />
     </Box>
   );
 };

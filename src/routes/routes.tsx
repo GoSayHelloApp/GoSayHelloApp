@@ -36,6 +36,7 @@ import PurchasedTicketsPage from "../pages/tickets/PurchasedTicketsPage";
 import SettingsPage from "../pages/settings/SettingsPage";
 import PublicEventsPage from "../pages/events/PublicEventsPage";
 import PublicEventTicketsPage from "../pages/events/PublicEventTicketsPage";
+import OnboardingShell from "../components/onboarding/OnboardingShell";
 
 const routes: RouteObject[] = [
   {
@@ -67,27 +68,51 @@ const routes: RouteObject[] = [
     children: [
       {
         path: "/home-town",
-        element: <HomeTown />,
+        element: (
+          <OnboardingShell>
+            <HomeTown />
+          </OnboardingShell>
+        ),
       },
       {
         path: "/school",
-        element: <School />,
+        element: (
+          <OnboardingShell>
+            <School />
+          </OnboardingShell>
+        ),
       },
       {
         path: "/education-level",
-        element: <EducationLevel />,
+        element: (
+          <OnboardingShell>
+            <EducationLevel />
+          </OnboardingShell>
+        ),
       },
       {
         path: "/work",
-        element: <Work />,
+        element: (
+          <OnboardingShell>
+            <Work />
+          </OnboardingShell>
+        ),
       },
       {
         path: "/business-info",
-        element: <BusinessInfo />,
+        element: (
+          <OnboardingShell>
+            <BusinessInfo />
+          </OnboardingShell>
+        ),
       },
       {
         path: "/preferences",
-        element: <Preferences />,
+        element: (
+          <OnboardingShell>
+            <Preferences />
+          </OnboardingShell>
+        ),
       },
       {
         path: "/",

@@ -1,6 +1,7 @@
 import React from "react";
 import { Box } from "@mui/material";
 import { Icon } from "@iconify/react";
+import AccountMenu, { useSignedInUser } from "../auth/AccountMenu";
 import { listTokens as tokens, pageContainerSx } from "../../pages/events/listTokens";
 
 import logoOrangeWhite from "../../assets/website/gosayhello-logo-orange-white.svg";
@@ -49,7 +50,13 @@ export const HeaderLogo: React.FC = () => (
 );
 
 /** The website's "Join Us / Login" header pill (css/modern.css "body.gsh header .btn-accent"); opens the web app login. */
-export const HeaderJoinButton: React.FC = () => (
+/** "Join Us / Login" for visitors; the account menu (with Log out) once signed in. */
+export const HeaderJoinButton: React.FC = () => {
+  const user = useSignedInUser();
+  return user ? <AccountMenu /> : <JoinLink />;
+};
+
+const JoinLink: React.FC = () => (
   <Box
     component="a"
     href="/login"

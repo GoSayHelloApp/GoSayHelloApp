@@ -342,6 +342,7 @@ export default function AuthLayout({ headline, body, children }: Props) {
 
         {/* Floating card */}
         <Box
+          data-auth-card
           sx={{
             position: "relative",
             justifySelf: { xs: "center", md: "end" },

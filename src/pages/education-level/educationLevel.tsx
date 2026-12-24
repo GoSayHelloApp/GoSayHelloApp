@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Box, Typography, Button, useTheme, Chip } from "@mui/material";
+import React, { useEffect, useRef, useState } from "react";
+import { Box, ButtonBase } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../../redux/store";
@@ -8,273 +8,209 @@ import {
   useGetAccountSettingInformationMutation,
 } from "../../services/appconfiguration/configApi";
 import { userSelector } from "../../services/auth/authSelectors";
+import {
+  ORANGE,
+  OnboardingCTA,
+  OnboardingHeader,
+  useOnboardingAlert,
+} from "../../components/onboarding/OnboardingKit";
+import { listTokens as tokens } from "../events/listTokens";
+import { withAlpha } from "../events/invitation/useColorExtraction";
 
-type EducationLevel = "High School" | "Undergrad" | "Post Grad" | "Prefer Not to Say";
+const C = tokens.color;
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+const OPTIONS: { label: string; icon: string }[] = [
+  { label: "High School", icon: "ph:graduation-cap-fill" },
+  { label: "Associate", icon: "ph:books-fill" },
+  { label: "Undergrad", icon: "ph:book-open-fill" },
+  { label: "Bachelor's", icon: "ph:scroll-fill" },
+  { label: "Master's", icon: "ph:star-fill" },
+  { label: "Doctorate", icon: "ph:crown-fill" },
+  { label: "Post Grad", icon: "ph:chart-bar-fill" },
+  { label: "Technical", icon: "ph:wrench-fill" },
+  { label: "Prefer Not to Say", icon: "ph:hand-palm-fill" },
+];
+
+const serverMessage = (e: unknown): string => {
+  const anyE = e as { data?: { message?: unknown }; message?: unknown } | null;
+  const m = anyE?.data?.message ?? anyE?.message;
+  return typeof m === "string" && m.trim() ? m : GENERIC_ERROR;
+};
 
 const EducationLevel: React.FC = () => {
-  const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isEditMode = searchParams.get("mode") === "edit";
-
-  // Redux selectors
+  const showAlert = useOnboardingAlert();
   const user = useAppSelector(userSelector);
 
-  // API mutations
   const [saveUserPersonalInformation] = useSaveUserPersonalInformationMutation();
   const [getAccountSettingInformation] = useGetAccountSettingInformationMutation();
 
-  // Local state
-  const [selectedLevel, setSelectedLevel] = useState<EducationLevel | null>(null);
+  // iOS defaults to "High School" unless a saved level matches one of the options
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const prefillDone = useRef(false);
 
-  // Fetch existing user data if in edit mode
   useEffect(() => {
-    if (isEditMode && user?.id) {
-      const fetchUserData = async () => {
-        try {
-          const response = await getAccountSettingInformation({ user_id: user.id }).unwrap();
-          if (response.success && response.user_information) {
-            const userData = response.user_information;
-            if (userData.education_level) {
-              setSelectedLevel(userData.education_level as EducationLevel);
-            }
-          }
-        } catch (error) {
-          console.error("Error fetching user data:", error);
-        }
-      };
-      fetchUserData();
-    }
-  }, [isEditMode, user?.id, getAccountSettingInformation]);
+    if (prefillDone.current || !user?.id) return;
+    prefillDone.current = true;
+    (async () => {
+      try {
+        const response = await getAccountSettingInformation({ user_id: user.id }).unwrap();
+        const saved = response?.success ? response.user_information?.education_level : null;
+        if (typeof saved !== "string") return;
+        const idx = OPTIONS.findIndex((o) => o.label === saved);
+        if (idx >= 0) setSelectedIndex(idx);
+      } catch {
+        // Prefill is best-effort; keep the default selection.
+      }
+    })();
+  }, [user?.id, getAccountSettingInformation]);
 
-  // Handle education level selection
-  const handleLevelSelect = (level: EducationLevel) => {
-    setSelectedLevel(level);
-  };
+  const showApiError = (e: unknown) =>
+    showAlert({ title: "Oops", message: serverMessage(e), style: "error" });
 
-  // Handle save
   const handleSave = async () => {
-    if (!selectedLevel || !user?.id) return;
-
+    if (isSaving) return;
+    if (!user?.id) {
+      showApiError(null);
+      return;
+    }
     setIsSaving(true);
     try {
       const response = await saveUserPersonalInformation({
-        education_level: selectedLevel,
+        education_level: OPTIONS[selectedIndex].label,
         information_type: 3,
         user_id: user.id,
       }).unwrap();
-
-      if (response.success) {
-        console.log("Education level saved successfully:", response);
-        // Navigate based on mode
-        if (isEditMode) {
-          navigate("/nearby?tab=people"); // Go back to preferences in edit mode
-        } else {
-          navigate("/work"); // Go to next step for new users
-        }
+      if (!response?.success) {
+        showApiError(response);
+      } else if (isEditMode) {
+        navigate(-1);
       } else {
-        console.error("Failed to save education level:", response);
+        navigate("/work");
       }
-    } catch (error) {
-      console.error("Error saving education level:", error);
+    } catch (e) {
+      showApiError(e);
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Handle skip
-  const handleSkip = () => {
-    console.log("Skipping education level setup");
-    // Navigate based on mode
-    if (isEditMode) {
-      navigate("/nearby?tab=people"); // Go back to preferences in edit mode
-    } else {
-      navigate("/work"); // Go to next step for new users
-    }
-  };
-
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        width: "100vw",
-        backgroundColor: theme.palette.background.default,
-        padding: "20px",
-      }}
-    >
-      {/* Title */}
-      <Typography
-        variant="h4"
-        component="h1"
-        sx={{
-          color: theme.palette.grey[800],
-          fontWeight: 600,
-          marginBottom: 2,
-          textAlign: "center",
-        }}
-      >
-        {isEditMode ? "Edit Education Level" : "Education Level"}
-      </Typography>
+    <Box sx={{ width: "100%", minWidth: 0 }}>
+      <OnboardingHeader
+        title="Education Level"
+        subtitle="Select your highest level of education"
+        onBack={isEditMode ? () => navigate(-1) : undefined}
+        onSkip={isEditMode ? undefined : () => navigate("/work")}
+      />
 
-      {/* Optional indicator */}
-      <Typography
-        variant="body1"
-        sx={{
-          color: theme.palette.grey[600],
-          marginBottom: 6,
-          textAlign: "center",
-          fontSize: "16px",
-        }}
-      >
-        (Optional)
-      </Typography>
-
-      {/* Education Level Options Grid */}
       <Box
-        sx={{
-          width: "100%",
-          maxWidth: "400px",
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 2,
-          mb: 6,
-        }}
+        role="radiogroup"
+        aria-label="Education level"
+        sx={{ display: "flex", flexDirection: "column", gap: 1.25, mb: 3 }}
       >
-        {/* High School */}
-        <Chip
-          label="High School"
-          onClick={() => handleLevelSelect("High School")}
-          sx={{
-            height: "60px",
-            fontSize: "16px",
-            fontWeight: 500,
-            backgroundColor: selectedLevel === "High School" ? theme.palette.primary.main : theme.palette.grey[300],
-            color: selectedLevel === "High School" ? "white" : theme.palette.grey[700],
-            "&:hover": {
-              backgroundColor: selectedLevel === "High School" ? theme.palette.primary.dark : theme.palette.grey[400],
-            },
-          }}
-        />
-
-        {/* Undergrad */}
-        <Chip
-          label="Undergrad"
-          onClick={() => handleLevelSelect("Undergrad")}
-          sx={{
-            height: "60px",
-            fontSize: "16px",
-            fontWeight: 500,
-            backgroundColor: selectedLevel === "Undergrad" ? theme.palette.primary.main : theme.palette.grey[300],
-            color: selectedLevel === "Undergrad" ? "white" : theme.palette.grey[700],
-            "&:hover": {
-              backgroundColor: selectedLevel === "Undergrad" ? theme.palette.primary.dark : theme.palette.grey[400],
-            },
-          }}
-        />
-
-        {/* Post Grad */}
-        <Chip
-          label="Post Grad"
-          onClick={() => handleLevelSelect("Post Grad")}
-          sx={{
-            height: "60px",
-            fontSize: "16px",
-            fontWeight: 500,
-            backgroundColor: selectedLevel === "Post Grad" ? theme.palette.primary.main : theme.palette.grey[300],
-            color: selectedLevel === "Post Grad" ? "white" : theme.palette.grey[700],
-            "&:hover": {
-              backgroundColor: selectedLevel === "Post Grad" ? theme.palette.primary.dark : theme.palette.grey[400],
-            },
-          }}
-        />
-
-        {/* Prefer Not to Say */}
-        <Chip
-          label="Prefer Not to Say"
-          onClick={() => handleLevelSelect("Prefer Not to Say")}
-          sx={{
-            height: "60px",
-            fontSize: "16px",
-            fontWeight: 500,
-            backgroundColor:
-              selectedLevel === "Prefer Not to Say" ? theme.palette.primary.main : theme.palette.grey[300],
-            color: selectedLevel === "Prefer Not to Say" ? "white" : theme.palette.grey[700],
-            "&:hover": {
-              backgroundColor:
-                selectedLevel === "Prefer Not to Say" ? theme.palette.primary.dark : theme.palette.grey[400],
-            },
-          }}
-        />
-      </Box>
-
-      {/* Action Buttons */}
-      <Box
-        sx={{
-          width: "100%",
-          maxWidth: "400px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-          alignItems: "center",
-        }}
-      >
-        {/* Save Button */}
-        <Button
-          variant="contained"
-          onClick={handleSave}
-          disabled={!selectedLevel || isSaving}
-          sx={{
-            backgroundColor: theme.palette.primary.main,
-            color: "white",
-            borderRadius: "full",
-            padding: "8px 16px",
-            fontWeight: 600,
-            fontSize: "16px",
-            textTransform: "none",
-            alignSelf: "flex-end",
-            height: "40px",
-          }}
-        >
-          {isSaving ? (
-            <Icon
-              icon="material-symbols:autorenew"
-              style={{
-                animation: "spin 1s linear infinite",
-                fontSize: "20px",
+        {OPTIONS.map((o, i) => {
+          const selected = i === selectedIndex;
+          return (
+            <ButtonBase
+              key={o.label}
+              role="radio"
+              aria-checked={selected}
+              onClick={() => setSelectedIndex(i)}
+              sx={{
+                position: "relative",
+                overflow: "hidden",
+                width: "100%",
+                minHeight: 72,
+                px: 2,
+                gap: 1.5,
+                justifyContent: "flex-start",
+                textAlign: "left",
+                borderRadius: "16px",
+                background: "#241D18",
+                // 1px border + 1px inset ring = 2px orange border without layout shift
+                border: `1px solid ${selected ? ORANGE : C.line}`,
+                boxShadow: selected ? `inset 0 0 0 1px ${ORANGE}` : "none",
+                boxSizing: "border-box",
+                transition:
+                  "transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 160ms ease",
+                "&:active": {
+                  transform: "scale(0.97)",
+                  transition: "transform 90ms ease-out",
+                },
+                "&:hover": { background: "#2A221C" },
               }}
-            />
-          ) : isEditMode ? (
-            "Update"
-          ) : (
-            "Save"
-          )}
-        </Button>
-
-        {/* Skip Button */}
-        <Button
-          variant="contained"
-          onClick={handleSkip}
-          fullWidth
-          sx={{
-            backgroundColor: theme.palette.primary.main,
-            color: "white",
-            borderRadius: "40px",
-            textTransform: "capitalize",
-            padding: "10px",
-            height: "40px",
-            "&:hover": {
-              backgroundColor: theme.palette.primary.dark,
-            },
-          }}
-        >
-          {isEditMode ? "Back" : "Skip"}
-        </Button>
+            >
+              {selected && (
+                <Box
+                  sx={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 3,
+                    background: ORANGE,
+                  }}
+                />
+              )}
+              <Box
+                sx={{
+                  width: 40,
+                  height: 40,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  display: "grid",
+                  placeItems: "center",
+                  background: selected ? withAlpha(ORANGE, 0.15) : "rgba(255,255,255,0.06)",
+                  color: selected ? ORANGE : C.iosPlaceholder,
+                  transition: "background 160ms ease, color 160ms ease",
+                }}
+              >
+                <Icon icon={o.icon} width={20} />
+              </Box>
+              <Box
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontFamily: tokens.font.sans,
+                  fontSize: 16,
+                  fontWeight: selected ? 600 : 400,
+                  color: selected ? C.inkPrimary : C.inkSecondary,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {o.label}
+              </Box>
+              <Box
+                sx={{
+                  width: 24,
+                  height: 24,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  display: "grid",
+                  placeItems: "center",
+                  boxSizing: "border-box",
+                  border: selected ? "none" : "2px solid rgba(255,255,255,0.28)",
+                  background: selected ? ORANGE : "transparent",
+                  color: "#FFFFFF",
+                }}
+              >
+                {selected && <Icon icon="ph:check-bold" width={14} />}
+              </Box>
+            </ButtonBase>
+          );
+        })}
       </Box>
+
+      <OnboardingCTA onClick={handleSave} loading={isSaving}>
+        Save
+      </OnboardingCTA>
     </Box>
   );
 };

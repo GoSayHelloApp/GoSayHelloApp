@@ -1,5 +1,4 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { UserLoginRequest } from '../../models/requestModels/user';
 import { UserLoginResponse, UserSignUpResponse } from '../../models/responseModels/user';
 import { UserPreference } from '../../models/responseModels/preferences';
 import { setStartUp, updateUserPushNotificationStatus, updateUserPreferences } from '../../utils/tokenStorage';
@@ -34,6 +33,9 @@ const authSlice = createSlice({
         },
         logout: (state) => {
             state.user = null;
+            // clear the saved session too, or PrivateRoutes would sign the user straight back in
+            sessionStorage.removeItem("user");
+            sessionStorage.removeItem("onboardingFlow");
         },
     },
 });

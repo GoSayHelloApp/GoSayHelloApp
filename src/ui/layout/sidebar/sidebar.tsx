@@ -19,6 +19,7 @@ import { SidebarStyles } from "./style";
 import { Icon } from "@iconify/react";
 import { useState } from "react";
 import { useAppSelector } from "../../../redux/store";
+import { useLogout } from "../../../services/auth/useLogout";
 
 interface SidebarProps {
   open: boolean;
@@ -33,6 +34,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [isCollapsed, setIsCollapsed] = useState(false);
   const user = useAppSelector((state) => state.auth.user);
+  const { logout, loggingOut } = useLogout();
 
   const sidebarItems = [
     {
@@ -224,6 +226,42 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
               </ListItemButton>
             </ListItem>
           ))}
+          {/* Logout (same as Settings → Logout and the iOS app) */}
+          <ListItem
+            sx={{
+              width: { xs: "auto", sm: "auto", md: "100%", lg: "100%" },
+            }}
+          >
+            <ListItemButton
+              onClick={() => {
+                if (isMobile) onClose?.();
+                logout();
+              }}
+              disabled={loggingOut}
+              sx={{
+                flexDirection: "row",
+                padding: "12px 16px",
+                ...(isMobile && { gap: 2, borderRadius: "24px" }),
+              }}
+            >
+              <ListItemIcon
+                sx={{
+                  justifyContent: "center",
+                  minWidth: { xs: "auto", sm: "auto", md: "40px", lg: "40px" },
+                }}
+              >
+                <Icon icon="mdi:logout" fontSize={isMobile ? 24 : 32} color={theme.palette.error.main} />
+              </ListItemIcon>
+              <ListItemText
+                primaryTypographyProps={{
+                  fontSize: isMobile ? 14 : 15,
+                  fontWeight: 700,
+                  color: theme.palette.error.main,
+                }}
+                primary={loggingOut ? "Logging out…" : "Logout"}
+              />
+            </ListItemButton>
+          </ListItem>
         </List>
       </Collapse>
     </Box>

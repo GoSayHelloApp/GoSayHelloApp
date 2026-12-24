@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { Box, Typography, FormControl, Select, MenuItem, Button, useTheme } from "@mui/material";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, ButtonBase, CircularProgress, ClickAwayListener, Fade } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../../redux/store";
@@ -12,172 +12,409 @@ import {
 import { Country } from "../../models/responseModels/appConfig";
 import { State, City } from "../../models/responseModels/location";
 import { userSelector } from "../../services/auth/authSelectors";
+import {
+  ARROW,
+  ORANGE,
+  OnboardingCTA,
+  OnboardingHeader,
+  fieldSx,
+  useOnboardingAlert,
+} from "../../components/onboarding/OnboardingKit";
+import { listTokens as tokens } from "../events/listTokens";
+import { withAlpha } from "../events/invitation/useColorExtraction";
+
+const C = tokens.color;
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+type PickerKey = "country" | "state" | "city";
+type Option = { id: number; label: string };
+
+/** Pull a human message out of an RTK Query error or an unsuccessful response. */
+const serverMessage = (e: unknown): string => {
+  const anyE = e as { data?: { message?: unknown }; message?: unknown } | null;
+  const m = anyE?.data?.message ?? anyE?.message;
+  return typeof m === "string" && m.trim() ? m : GENERIC_ERROR;
+};
+
+/* --------------------------------------------------------------- PickerCard */
+
+type PickerCardProps = {
+  icon: string;
+  title: string;
+  placeholder: string;
+  searchPlaceholder: string;
+  value?: string;
+  options: Option[];
+  open: boolean;
+  loading: boolean;
+  /** Country: separate search field inside the dropdown (220px list, 44px rows).
+   *  State/City: the value line itself becomes the search input (42px rows, ~5 visible). */
+  inlineSearch: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onSelect: (id: number) => void;
+};
+
+function PickerCard({
+  icon,
+  title,
+  placeholder,
+  searchPlaceholder,
+  value,
+  options,
+  open,
+  loading,
+  inlineSearch,
+  onToggle,
+  onClose,
+  onSelect,
+}: PickerCardProps) {
+  const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setQuery("");
+      return;
+    }
+    const t = setTimeout(() => inputRef.current?.focus(), 0);
+    return () => clearTimeout(t);
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+  }, [options, query]);
+
+  const rowH = inlineSearch ? 42 : 44;
+  const listMax = inlineSearch ? rowH * 5 : 220;
+
+  const searchInput = (
+    <Box
+      component="input"
+      ref={inputRef}
+      value={query}
+      placeholder={searchPlaceholder}
+      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
+      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+      onKeyDown={(e: React.KeyboardEvent) => {
+        if (e.key === "Escape") onClose();
+      }}
+      sx={
+        inlineSearch
+          ? {
+              width: "100%",
+              p: 0,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              color: C.inkPrimary,
+              fontFamily: tokens.font.sans,
+              fontSize: 16,
+              fontWeight: 600,
+              "&::placeholder": { color: C.iosPlaceholder, fontWeight: 400 },
+            }
+          : { ...fieldSx, height: 42 }
+      }
+    />
+  );
+
+  return (
+    <ClickAwayListener onClickAway={() => open && onClose()}>
+      <Box>
+        <Box
+          role="button"
+          tabIndex={0}
+          aria-expanded={open}
+          onClick={onToggle}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === " ") && !(open && inlineSearch)) {
+              e.preventDefault();
+              onToggle();
+            }
+          }}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            minHeight: 72,
+            px: 2,
+            borderRadius: "16px",
+            background: "#241D18",
+            border: `1px solid ${open ? ORANGE : C.line}`,
+            cursor: "pointer",
+            transition: "border-color 160ms ease",
+            outline: "none",
+            "&:focus-visible": { borderColor: ORANGE },
+          }}
+        >
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              flexShrink: 0,
+              borderRadius: "50%",
+              display: "grid",
+              placeItems: "center",
+              background: withAlpha(ORANGE, 0.15),
+              color: ORANGE,
+            }}
+          >
+            <Icon icon={icon} width={21} />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Box
+              sx={{
+                fontFamily: tokens.font.sans,
+                fontSize: 12,
+                fontWeight: 600,
+                color: C.inkSecondary,
+                mb: 0.25,
+              }}
+            >
+              {title}
+            </Box>
+            {open && inlineSearch ? (
+              searchInput
+            ) : (
+              <Box
+                sx={{
+                  fontFamily: tokens.font.sans,
+                  fontSize: 16,
+                  fontWeight: value ? 600 : 400,
+                  color: value ? C.inkPrimary : C.iosPlaceholder,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {value || placeholder}
+              </Box>
+            )}
+          </Box>
+          {loading ? (
+            <CircularProgress size={18} sx={{ color: ORANGE, flexShrink: 0 }} />
+          ) : (
+            <Box
+              sx={{
+                display: "flex",
+                flexShrink: 0,
+                color: C.inkSecondary,
+                transform: open ? "rotate(180deg)" : "none",
+                transition: "transform 200ms ease",
+              }}
+            >
+              <Icon icon="ph:caret-down-bold" width={18} />
+            </Box>
+          )}
+        </Box>
+
+        {open && (
+          <Box
+            sx={{
+              mt: 1,
+              borderRadius: "14px",
+              background: C.raised,
+              border: `1px solid ${C.line}`,
+              overflow: "hidden",
+            }}
+          >
+            {!inlineSearch && <Box sx={{ p: 1 }}>{searchInput}</Box>}
+            <Box sx={{ maxHeight: listMax, overflowY: "auto", overscrollBehavior: "contain" }}>
+              {filtered.length === 0 ? (
+                <Box
+                  sx={{
+                    height: rowH,
+                    display: "flex",
+                    alignItems: "center",
+                    px: 2,
+                    fontFamily: tokens.font.sans,
+                    fontSize: 14,
+                    color: C.iosPlaceholder,
+                  }}
+                >
+                  {loading ? "Loading…" : "No results"}
+                </Box>
+              ) : (
+                filtered.map((o) => {
+                  const selected = o.label === value;
+                  return (
+                    <ButtonBase
+                      key={o.id}
+                      onClick={() => onSelect(o.id)}
+                      sx={{
+                        width: "100%",
+                        height: rowH,
+                        px: 2,
+                        justifyContent: "space-between",
+                        gap: 1,
+                        fontFamily: tokens.font.sans,
+                        fontSize: 15,
+                        fontWeight: selected ? 600 : 400,
+                        color: selected ? ORANGE : C.inkPrimary,
+                        textAlign: "left",
+                        borderBottom: `1px solid ${C.line}`,
+                        "&:last-of-type": { borderBottom: "none" },
+                        "&:hover": { background: "rgba(255,255,255,0.05)" },
+                      }}
+                    >
+                      <Box
+                        component="span"
+                        sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                      >
+                        {o.label}
+                      </Box>
+                      {selected && <Icon icon="ph:check-bold" width={16} />}
+                    </ButtonBase>
+                  );
+                })
+              )}
+            </Box>
+          </Box>
+        )}
+      </Box>
+    </ClickAwayListener>
+  );
+}
+
+/* ----------------------------------------------------------------- HomeTown */
 
 const HomeTown: React.FC = () => {
-  const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isEditMode = searchParams.get("mode") === "edit";
+  const showAlert = useOnboardingAlert();
 
-  // Redux selectors
-  const countries = useAppSelector((state) => state.appConfig.countries) || [];
+  const allCountries = useAppSelector((state) => state.appConfig.countries);
+  const countries = useMemo<Country[]>(
+    () =>
+      (allCountries || []).filter(
+        (c) => c.is_show === undefined || c.is_show === null || Number(c.is_show) === 1,
+      ),
+    [allCountries],
+  );
   const user = useAppSelector(userSelector);
 
-  // API mutations
-  const [getStatesByCountry, { data: statesData }] = useGetStatesByCountryMutation();
-  const [getCitiesByState, { data: citiesData }] = useGetCitiesByStateMutation();
+  const [getStatesByCountry] = useGetStatesByCountryMutation();
+  const [getCitiesByState] = useGetCitiesByStateMutation();
   const [saveUserPersonalInformation] = useSaveUserPersonalInformationMutation();
   const [getAccountSettingInformation] = useGetAccountSettingInformationMutation();
 
-  console.log("statesData", statesData); 
-  // Local state
   const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
   const [selectedState, setSelectedState] = useState<State | null>(null);
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
   const [states, setStates] = useState<State[]>([]);
   const [cities, setCities] = useState<City[]>([]);
+  const [openPicker, setOpenPicker] = useState<PickerKey | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingStates, setIsLoadingStates] = useState(false);
   const [isLoadingCities, setIsLoadingCities] = useState(false);
+  const prefillDone = useRef(false);
 
-  // Fetch existing user data if in edit mode
+  const showApiError = useCallback(
+    (e: unknown) => showAlert({ title: "Oops", message: serverMessage(e), style: "error" }),
+    [showAlert],
+  );
+
+  // Prefill a saved home town (first sign-up and edit mode)
   useEffect(() => {
-    if (isEditMode && user?.id && countries.length > 0) {
-      const fetchUserData = async () => {
-        try {
-          const response = await getAccountSettingInformation({ user_id: user.id }).unwrap();
-          console.log("HomeTown API Response:", response);
+    if (prefillDone.current || !user?.id || countries.length === 0) return;
+    prefillDone.current = true;
+    (async () => {
+      try {
+        const response = await getAccountSettingInformation({ user_id: user.id }).unwrap();
+        const info = response?.success ? response.user_information : null;
+        if (!info?.home_town_country_id) return;
+        const country = countries.find((c) => c.id === Number(info.home_town_country_id));
+        if (!country) return;
+        setSelectedCountry(country);
 
-          if (response.success && response.user_information) {
-            const userData = response.user_information;
-            console.log("HomeTown User Data:", userData);
-
-            // Check if we have home town data
-            if (userData.home_town_country_id && userData.home_town_state_id && userData.home_town_city_id) {
-              console.log("Setting country:", userData.home_town_country_id);
-
-              // Find and set the country
-              const country = countries.find((c) => c.id === userData.home_town_country_id);
-              if (country) {
-                setSelectedCountry(country);
-                console.log("Country set:", country.name);
-
-                // Fetch states for this country
-                setIsLoadingStates(true);
-                const statesResponse = await getStatesByCountry({ country_id: country.id }).unwrap();
-                console.log("States response:", statesResponse);
-
-                if (statesResponse.success && statesResponse.stateNames) {
-                  setStates(statesResponse.stateNames);
-                  setIsLoadingStates(false);
-
-                  // Find and set the state
-                  const state = statesResponse.stateNames.find((s) => s.id === userData.home_town_state_id);
-                  if (state) {
-                    setSelectedState(state);
-                    console.log("State set:", state.state_name);
-
-                    // Fetch cities for this state
-                    setIsLoadingCities(true);
-                    const citiesResponse = await getCitiesByState({ state_id: state.id }).unwrap();
-                    console.log("Cities response:", citiesResponse);
-
-                    if (citiesResponse.success && citiesResponse.cities) {
-                      setCities(citiesResponse.cities);
-                      setIsLoadingCities(false);
-
-                      // Find and set the city
-                      const city = citiesResponse.cities.find((c) => c.id === userData.home_town_city_id);
-                      if (city) {
-                        setSelectedCity(city);
-                        console.log("City set:", city.city);
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        } catch (error) {
-          console.error("Error fetching user data:", error);
-          setIsLoadingStates(false);
-          setIsLoadingCities(false);
-        }
-      };
-      fetchUserData();
-    }
-  }, [isEditMode, user?.id, countries, getAccountSettingInformation, getStatesByCountry, getCitiesByState]);
-
-  // Set default country if available and fetch states (only for new users)
-  useEffect(() => {
-    if (!isEditMode && countries.length > 0 && !selectedCountry) {
-      const defaultCountry = countries[0];
-      setSelectedCountry(defaultCountry);
-      // Automatically fetch states for the default country
-      if (defaultCountry) {
         setIsLoadingStates(true);
-        getStatesByCountry({ country_id: defaultCountry.id })
-          .unwrap()
-          .catch((error) => {
-            console.error("Error fetching states for default country:", error);
-            setIsLoadingStates(false);
-          });
+        const statesRes = await getStatesByCountry({ country_id: country.id }).unwrap();
+        const stateList = statesRes?.success ? statesRes.stateNames || [] : [];
+        setStates(stateList);
+        setIsLoadingStates(false);
+        const state = stateList.find((s) => s.id === Number(info.home_town_state_id));
+        if (!state) return;
+        setSelectedState(state);
+
+        setIsLoadingCities(true);
+        const citiesRes = await getCitiesByState({ state_id: state.id }).unwrap();
+        const cityList = citiesRes?.success ? citiesRes.cities || [] : [];
+        setCities(cityList);
+        setIsLoadingCities(false);
+        const city = cityList.find((c) => c.id === Number(info.home_town_city_id));
+        if (city) setSelectedCity(city);
+      } catch {
+        // Prefill is best-effort; the user can still pick manually.
+        setIsLoadingStates(false);
+        setIsLoadingCities(false);
       }
-    }
-  }, [countries, selectedCountry, isEditMode, getStatesByCountry]);
+    })();
+  }, [user?.id, countries, getAccountSettingInformation, getStatesByCountry, getCitiesByState]);
 
-  // Handle states data update (only for non-edit mode)
-  useEffect(() => {
-    if (statesData?.success && statesData.stateNames) {
-      setStates(statesData.stateNames);
-      setIsLoadingStates(false);
-    }
-  }, [statesData, isEditMode]);
-
-  // Handle cities data update (only for non-edit mode)
-  useEffect(() => {
-    if (citiesData?.success && citiesData.cities) {
-      setCities(citiesData.cities);
-      setIsLoadingCities(false);
-    }
-  }, [citiesData, isEditMode]);
-
-  const handleCountryChange = async (country: Country) => {
+  const handleCountrySelect = async (id: number) => {
+    const country = countries.find((c) => c.id === id);
+    setOpenPicker(null);
+    if (!country) return;
     setSelectedCountry(country);
     setSelectedState(null);
     setSelectedCity(null);
     setStates([]);
     setCities([]);
-
-    if (country) {
-      setIsLoadingStates(true);
-      try {
-        await getStatesByCountry({ country_id: country.id }).unwrap();
-      } catch (error) {
-        console.error("Error fetching states:", error);
-        setIsLoadingStates(false);
-      }
+    setIsLoadingStates(true);
+    try {
+      const res = await getStatesByCountry({ country_id: country.id }).unwrap();
+      if (!res?.success) throw res;
+      setStates(res.stateNames || []);
+    } catch (e) {
+      showApiError(e);
+    } finally {
+      setIsLoadingStates(false);
     }
   };
 
-  const handleStateChange = async (state: State) => {
+  const handleStateSelect = async (id: number) => {
+    const state = states.find((s) => s.id === id);
+    setOpenPicker(null);
+    if (!state) return;
     setSelectedState(state);
     setSelectedCity(null);
     setCities([]);
-
-    if (state) {
-      setIsLoadingCities(true);
-      try {
-        await getCitiesByState({ state_id: state.id }).unwrap();
-      } catch (error) {
-        console.error("Error fetching cities:", error);
-        setIsLoadingCities(false);
-      }
+    setIsLoadingCities(true);
+    try {
+      const res = await getCitiesByState({ state_id: state.id }).unwrap();
+      if (!res?.success) throw res;
+      setCities(res.cities || []);
+    } catch (e) {
+      showApiError(e);
+    } finally {
+      setIsLoadingCities(false);
     }
   };
 
+  const handleCitySelect = (id: number) => {
+    const city = cities.find((c) => c.id === id);
+    setOpenPicker(null);
+    if (city) setSelectedCity(city);
+  };
+
   const handleSave = async () => {
-    if (!selectedCountry || !selectedState || !selectedCity || !user?.id) {
+    if (isSaving) return;
+    if (!selectedCountry) {
+      showAlert({ title: "Select Country", message: "Please select a country.", style: "warning" });
+      return;
+    }
+    if (!selectedState) {
+      showAlert({ title: "Select State", message: "Please select a state.", style: "warning" });
+      return;
+    }
+    if (!selectedCity) {
+      showAlert({ title: "Select City", message: "Please select a city.", style: "warning" });
+      return;
+    }
+    if (!user?.id) {
+      showApiError(null);
       return;
     }
 
@@ -192,307 +429,96 @@ const HomeTown: React.FC = () => {
         country_name: selectedCountry.name,
         state: selectedState.state_name,
         information_type: 1,
+        is_public: 0,
       }).unwrap();
-
-      if (response.success) {
-        console.log("Location saved successfully:", response);
-        // Redirect based on mode
-        if (isEditMode) {
-          navigate("/nearby?tab=people"); // Go back to preferences in edit mode
-        } else {
-          navigate("/school"); // Go to next step for new users
-        }
+      if (!response?.success) {
+        showApiError(response);
+      } else if (isEditMode) {
+        navigate(-1);
       } else {
-        console.error("Failed to save location:", response);
-        // You might want to show an error message to the user here
+        navigate("/school");
       }
-    } catch (error) {
-      console.error("Error saving location:", error);
-      // You might want to show an error message to the user here
+    } catch (e) {
+      showApiError(e);
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleSkip = () => {
-    // Handle skip logic here
-    console.log("Skipping location setup");
-    // Redirect based on mode
-    if (isEditMode) {
-      navigate("/nearby?tab=people"); // Go back to preferences in edit mode
-    } else {
-      navigate("/school"); // Go to next step for new users
-    }
-  };
+  const toggle = (key: PickerKey) => setOpenPicker((cur) => (cur === key ? null : key));
+  const close = (key: PickerKey) => setOpenPicker((cur) => (cur === key ? null : cur));
+
+  const countryOptions = useMemo(() => countries.map((c) => ({ id: c.id, label: c.name })), [countries]);
+  const stateOptions = useMemo(() => states.map((s) => ({ id: s.id, label: s.state_name })), [states]);
+  const cityOptions = useMemo(() => cities.map((c) => ({ id: c.id, label: c.city })), [cities]);
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        height: "100vh",
-        width: "100vw",
-        backgroundColor: theme.palette.background.default,
-        padding: "20px",
-      }}
-    >
-      {/* Title */}
-      <Typography
-        variant="h4"
-        component="h1"
-        sx={{
-          color: theme.palette.grey[800],
-          fontWeight: 600,
-          marginBottom: 2,
-          textAlign: "center",
-        }}
-      >
-        {isEditMode ? "Edit Home Town" : "Home Town"}
-      </Typography>
+    <Box sx={{ width: "100%", minWidth: 0 }}>
+      <OnboardingHeader
+        title="Home Town"
+        subtitle="Select your home town location"
+        onBack={isEditMode ? () => navigate(-1) : undefined}
+        onSkip={isEditMode ? undefined : () => navigate("/school")}
+      />
 
-      {/* Subtitle */}
-      <Typography
-        variant="body1"
-        sx={{
-          color: theme.palette.grey[600],
-          marginBottom: 4,
-          textAlign: "center",
-          fontSize: "16px",
-        }}
-      >
-        {isEditMode
-          ? "Update your location information"
-          : "Let's set up your location to help you connect with people nearby"}
-      </Typography>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mb: 3 }}>
+        <PickerCard
+          icon="ph:globe-hemisphere-west-fill"
+          title="Country"
+          placeholder="Select Country"
+          searchPlaceholder="Search country…"
+          value={selectedCountry?.name}
+          options={countryOptions}
+          open={openPicker === "country"}
+          loading={false}
+          inlineSearch={false}
+          onToggle={() => toggle("country")}
+          onClose={() => close("country")}
+          onSelect={handleCountrySelect}
+        />
 
-      {/* Form Container */}
-      <Box
-        sx={{
-          width: "100%",
-          maxWidth: "400px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-        }}
-      >
-        {/* Country Field */}
-        <FormControl fullWidth>
-          <Select
-            value={selectedCountry?.id || ""}
-            onChange={(e) => {
-              const country = countries.find((c) => c.id === e.target.value);
-              if (country) handleCountryChange(country);
-            }}
-            displayEmpty
-            sx={{
-              borderRadius: "12px",
-              border: `1px solid ${theme.palette.primary.light}`,
-              "& .MuiSelect-select": {
-                color: theme.palette.grey[800],
-                fontWeight: 500,
-                padding: "16px 20px",
-              },
-              "& .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-              "&:hover .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-            }}
-            IconComponent={() => (
-              <Icon
-                icon="mdi:chevron-down"
-                style={{
-                  marginRight: "16px",
-                  color: theme.palette.grey[600],
-                  fontSize: "20px",
-                }}
-              />
-            )}
-          >
-            {countries.map((country) => (
-              <MenuItem key={country.id} value={country.id}>
-                {country.name}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+        <Fade in={!!selectedCountry} timeout={250} unmountOnExit>
+          <Box>
+            <PickerCard
+              icon="ph:map-trifold-fill"
+              title="State / Province"
+              placeholder="Select State"
+              searchPlaceholder="Search state…"
+              value={selectedState?.state_name}
+              options={stateOptions}
+              open={openPicker === "state"}
+              loading={isLoadingStates}
+              inlineSearch
+              onToggle={() => toggle("state")}
+              onClose={() => close("state")}
+              onSelect={handleStateSelect}
+            />
+          </Box>
+        </Fade>
 
-        {/* State Field */}
-        <FormControl fullWidth>
-          <Typography
-            variant="body2"
-            sx={{
-              color: theme.palette.grey[500],
-              marginBottom: 1,
-              fontSize: "14px",
-            }}
-          >
-            State
-          </Typography>
-          <Select
-            value={selectedState?.id || ""}
-            onChange={(e) => {
-              const state = states.find((s) => s.id === e.target.value);
-              if (state) handleStateChange(state);
-            }}
-            displayEmpty
-            disabled={!selectedCountry || isLoadingStates}
-            sx={{
-              borderRadius: "12px",
-              border: `1px solid ${theme.palette.primary.light}`,
-              "& .MuiSelect-select": {
-                color: theme.palette.grey[800],
-                fontWeight: 500,
-                padding: "16px 20px",
-              },
-              "& .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-              "&:hover .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-            }}
-            IconComponent={() => (
-              <Icon
-                icon={isLoadingStates ? "material-symbols:autorenew" : "mdi:chevron-down"}
-                style={{
-                  marginRight: "16px",
-                  color: theme.palette.grey[600],
-                  fontSize: "20px",
-                  animation: isLoadingStates ? "spin 1s linear infinite" : "none",
-                }}
-              />
-            )}
-          >
-            {states.map((state) => (
-              <MenuItem key={state.id} value={state.id}>
-                {state.state_name}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-
-        {/* City Field */}
-        <FormControl fullWidth>
-          <Typography
-            variant="body2"
-            sx={{
-              color: theme.palette.grey[500],
-              marginBottom: 1,
-              fontSize: "14px",
-            }}
-          >
-            City
-          </Typography>
-          <Select
-            value={selectedCity?.id || ""}
-            onChange={(e) => {
-              const city = cities.find((c) => c.id === e.target.value);
-              if (city) setSelectedCity(city);
-            }}
-            displayEmpty
-            disabled={!selectedState || isLoadingCities}
-            sx={{
-              borderRadius: "12px",
-              border: `1px solid ${theme.palette.primary.light}`,
-              "& .MuiSelect-select": {
-                color: theme.palette.grey[800],
-                fontWeight: 500,
-                padding: "16px 20px",
-              },
-              "& .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-              "&:hover .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                border: "none",
-              },
-            }}
-            IconComponent={() => (
-              <Icon
-                icon={isLoadingCities ? "material-symbols:autorenew" : "mdi:chevron-down"}
-                style={{
-                  marginRight: "16px",
-                  color: theme.palette.grey[600],
-                  fontSize: "20px",
-                  animation: isLoadingCities ? "spin 1s linear infinite" : "none",
-                }}
-              />
-            )}
-          >
-            {cities.map((city) => (
-              <MenuItem key={city.id} value={city.id}>
-                {city.city}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-
-        {/* Save Button */}
-        <Button
-          variant="contained"
-          onClick={handleSave}
-          disabled={isSaving || !selectedCity}
-          endIcon={
-            isSaving && (
-              <Icon
-                icon="material-symbols:autorenew"
-                style={{
-                  animation: "spin 1s linear infinite",
-                  fontSize: "20px",
-                }}
-              />
-            )
-          }
-          sx={{
-            backgroundColor: theme.palette.primary.main,
-            color: "white",
-            borderRadius: "full",
-            padding: "8px 16px",
-            fontWeight: 600,
-            fontSize: "16px",
-            textTransform: "none",
-            alignSelf: "flex-end",
-            marginTop: 1,
-            height: "40px",
-          }}
-        >
-          {isSaving ? "Saving..." : isEditMode ? "Update" : "Save"}
-        </Button>
+        <Fade in={!!selectedState} timeout={250} unmountOnExit>
+          <Box>
+            <PickerCard
+              icon="ph:buildings-fill"
+              title="City"
+              placeholder="Select City"
+              searchPlaceholder="Search city…"
+              value={selectedCity?.city}
+              options={cityOptions}
+              open={openPicker === "city"}
+              loading={isLoadingCities}
+              inlineSearch
+              onToggle={() => toggle("city")}
+              onClose={() => close("city")}
+              onSelect={handleCitySelect}
+            />
+          </Box>
+        </Fade>
       </Box>
 
-      {/* Skip/Back Button */}
-      <Button
-        variant="contained"
-        onClick={handleSkip}
-        fullWidth
-        sx={{
-          backgroundColor: theme.palette.primary.main,
-          color: "white",
-          borderRadius: "40px",
-          textTransform: "capitalize",
-          padding: "10px",
-          height: "40px",
-          marginTop: 6,
-          maxWidth: "400px",
-          "&:hover": {
-            backgroundColor: theme.palette.primary.dark,
-          },
-        }}
-      >
-        {isEditMode ? "Back" : "Skip"}
-      </Button>
+      <OnboardingCTA onClick={handleSave} loading={isSaving}>
+        {"Save" + ARROW}
+      </OnboardingCTA>
     </Box>
   );
 };

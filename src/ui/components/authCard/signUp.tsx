@@ -12,13 +12,18 @@ import {
   shouldSkipOnboardingAfterAuth,
 } from "../../../utils/ticketPurchaseReturn";
 import { listTokens as tokens } from "../../../pages/events/listTokens";
-import { withAlpha } from "../../../pages/events/invitation/useColorExtraction";
 import AuthTextField from "./TextField";
 import PasswordField from "./PasswordField";
 import AvatarUploader from "./AvatarUploader";
 import AccountTypeTabs from "./AccountTypeTabs";
 import TermsAndConditions from "./TermsAndConditions";
 import AuthButton from "./AuthButton";
+import ShakeBox from "./ShakeBox";
+import { isValidEmail } from "../../validations/loginFormValidations";
+import {
+  OnboardingAlertProvider,
+  useOnboardingAlert,
+} from "../../../components/onboarding/OnboardingKit";
 
 interface SignupFormValues {
   firstName: string;
@@ -30,18 +35,41 @@ interface SignupFormValues {
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/gif"];
 
-const Signup: React.FC = () => {
+/** Same order the iOS validator checks fields in (first failing message wins). */
+const FIELD_ORDER: (keyof SignupFormValues)[] = ["firstName", "lastName", "email", "password"];
+
+/** Server errors come back as a string, `{ error_messages: [] }`, `{ error }` or `{ message }`. */
+const serverMessage = (err: unknown): string => {
+  const e = err as { message?: unknown; data?: unknown } | string | undefined;
+  const pick = (v: unknown): string | undefined => {
+    if (!v) return undefined;
+    if (typeof v === "string") return v;
+    const o = v as { error_messages?: string[]; error?: string; message?: unknown };
+    return o.error_messages?.[0] || o.error || pick(o.message);
+  };
+  return pick(e) || pick((e as { data?: unknown })?.data) || "Something went wrong. Please try again.";
+};
+
+const Signup: React.FC = () => (
+  <OnboardingAlertProvider anchorSelector="[data-auth-card]">
+    <SignupForm />
+  </OnboardingAlertProvider>
+);
+
+const SignupForm: React.FC = () => {
+  const showAlert = useOnboardingAlert();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [accountType, setAccountType] = useState(0);
   const [image, setImage] = useState<string | null>(null);
-  const [signup, { isLoading, error, isError }] = useSignupMutation();
+  const [shake, setShake] = useState({ firstName: 0, lastName: 0, email: 0, password: 0 });
+  const [signup, { isLoading }] = useSignupMutation();
 
   const handleSubmit = (values: SignupFormValues) => {
     const formData = new FormData();
     formData.append("first_name", values.firstName);
     formData.append("last_name", values.lastName);
-    formData.append("email", values.email);
+    formData.append("email", values.email.replace(/\s/g, ""));
     formData.append("password", values.password);
     formData.append("password_confirmation", values.password);
     if (values.image) {
@@ -57,14 +85,15 @@ const Signup: React.FC = () => {
           navigate(resolvePostAuthNavigation(response.UserPreferences));
           return;
         }
-        if (accountType === 1) {
-          navigate("/business-info");
-        } else {
-          navigate("/home-town");
-        }
+        // like iOS: branch on the account type the server saved
+        const isBusiness =
+          response.is_business_profile !== undefined && response.is_business_profile !== null
+            ? Boolean(Number(response.is_business_profile))
+            : accountType === 1;
+        navigate(isBusiness ? "/business-info" : "/home-town");
       })
-      .catch((error) => {
-        console.error("Signup failed:", error);
+      .catch((err) => {
+        showAlert({ title: "Sign Up Failed", message: serverMessage(err), style: "error" });
       });
   };
 
@@ -87,7 +116,12 @@ const Signup: React.FC = () => {
   const handleFileSelected = (file: File) => {
     formik.setFieldTouched("image", true, false);
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      formik.setErrors({ ...formik.errors, image: "Unsupported format" });
+      showAlert({
+        title: "Profile Photo",
+        message: "Please choose a JPG, PNG or GIF photo.",
+        icon: "ph:user-circle-plus-fill",
+        style: "warning",
+      });
       return;
     }
     const reader = new FileReader();
@@ -99,13 +133,44 @@ const Signup: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const errorMessage = (err: unknown): string => {
-    if (typeof err === "string") return err;
-    return ((err as { message?: string })?.message) || "An unexpected error occurred.";
+  // iOS order: photo first, then the first invalid field, each as a popup.
+  const handleCreateTapped = async () => {
+    if (isLoading) return;
+    formik.setTouched({ firstName: true, lastName: true, email: true, password: true, image: true }, false);
+    const errors = await formik.validateForm();
+    if (!formik.values.image) {
+      showAlert({
+        title: "Profile Photo",
+        message: "Please choose a profile photo to continue.",
+        icon: "ph:user-circle-plus-fill",
+        style: "warning",
+      });
+      return;
+    }
+    const first = FIELD_ORDER.find((k) => errors[k]);
+    if (first) {
+      // like iOS: every invalid card shakes
+      setShake((s) => ({
+        firstName: errors.firstName ? s.firstName + 1 : s.firstName,
+        lastName: errors.lastName ? s.lastName + 1 : s.lastName,
+        email: errors.email ? s.email + 1 : s.email,
+        password: errors.password ? s.password + 1 : s.password,
+      }));
+      showAlert({ title: "Check your details", message: String(errors[first]), style: "warning" });
+      return;
+    }
+    handleSubmit(formik.values);
   };
 
   return (
-    <Box component="form" onSubmit={formik.handleSubmit}>
+    <Box
+      component="form"
+      noValidate
+      onSubmit={(e: React.FormEvent) => {
+        e.preventDefault();
+        handleCreateTapped();
+      }}
+    >
       {/* Avatar uploader inside a soft panel */}
       <Box
         sx={{
@@ -119,11 +184,6 @@ const Signup: React.FC = () => {
           imageUrl={image}
           onFileSelected={handleFileSelected}
           error={Boolean(formik.touched.image && formik.errors.image)}
-          helperText={
-            formik.touched.image && formik.errors.image
-              ? String(formik.errors.image)
-              : undefined
-          }
         />
       </Box>
 
@@ -132,88 +192,54 @@ const Signup: React.FC = () => {
         onTabChange={handleTabChange}
       />
 
-      <AuthTextField
-        label="First name"
-        placeholder="First name"
-        autoComplete="given-name"
-        startAdornment={<Icon icon="ph:user" width={20} />}
-        {...formik.getFieldProps("firstName")}
-        error={formik.touched.firstName && Boolean(formik.errors.firstName)}
-        valid={
-          formik.touched.firstName &&
-          !formik.errors.firstName &&
-          formik.values.firstName.trim().length > 0
-        }
-        helperText={formik.touched.firstName && formik.errors.firstName}
-      />
-      <AuthTextField
-        label="Last name"
-        placeholder="Last name"
-        autoComplete="family-name"
-        startAdornment={<Icon icon="ph:user" width={20} />}
-        {...formik.getFieldProps("lastName")}
-        error={formik.touched.lastName && Boolean(formik.errors.lastName)}
-        valid={
-          formik.touched.lastName &&
-          !formik.errors.lastName &&
-          formik.values.lastName.trim().length > 0
-        }
-        helperText={formik.touched.lastName && formik.errors.lastName}
-      />
-      <AuthTextField
-        label="Email address"
-        type="email"
-        placeholder="Email address"
-        autoComplete="email"
-        startAdornment={<Icon icon="ph:envelope-simple" width={20} />}
-        {...formik.getFieldProps("email")}
-        error={formik.touched.email && Boolean(formik.errors.email)}
-        valid={
-          formik.touched.email &&
-          !formik.errors.email &&
-          formik.values.email.trim().length > 0
-        }
-        helperText={formik.touched.email && formik.errors.email}
-      />
-      <PasswordField
-        label="Password"
-        placeholder="Password (8+ chars)"
-        autoComplete="new-password"
-        startAdornment={<Icon icon="ph:lock" width={20} />}
-        {...formik.getFieldProps("password")}
-        error={formik.touched.password && Boolean(formik.errors.password)}
-        valid={
-          formik.touched.password &&
-          !formik.errors.password &&
-          formik.values.password.length > 0
-        }
-        helperText={formik.touched.password && formik.errors.password}
-      />
+      <ShakeBox trigger={shake.firstName}>
+        <AuthTextField
+          label="First name"
+          placeholder="First name"
+          autoComplete="given-name"
+          startAdornment={<Icon icon="ph:user" width={20} />}
+          {...formik.getFieldProps("firstName")}
+          valid={formik.values.firstName.trim().length > 0}
+        />
+      </ShakeBox>
+      <ShakeBox trigger={shake.lastName}>
+        <AuthTextField
+          label="Last name"
+          placeholder="Last name"
+          autoComplete="family-name"
+          startAdornment={<Icon icon="ph:user" width={20} />}
+          {...formik.getFieldProps("lastName")}
+          valid={formik.values.lastName.trim().length > 0}
+        />
+      </ShakeBox>
+      <ShakeBox trigger={shake.email}>
+        <AuthTextField
+          label="Email address"
+          type="email"
+          placeholder="Email address"
+          autoComplete="email"
+          startAdornment={<Icon icon="ph:envelope-simple" width={20} />}
+          {...formik.getFieldProps("email")}
+          valid={isValidEmail(formik.values.email)}
+        />
+      </ShakeBox>
+      <ShakeBox trigger={shake.password}>
+        <PasswordField
+          label="Password"
+          placeholder="Password (8+ chars)"
+          autoComplete="new-password"
+          startAdornment={<Icon icon="ph:lock" width={20} />}
+          {...formik.getFieldProps("password")}
+          valid={formik.values.password.length >= 8}
+        />
+      </ShakeBox>
 
-      {isError ? (
-        <Box
-          sx={{
-            mt: 1.5,
-            px: 1.75,
-            py: 1.25,
-            borderRadius: "12px",
-            background: withAlpha("#FF5A4F", 0.12),
-            border: `1px solid ${withAlpha("#FF5A4F", 0.3)}`,
-            color: "#FF8A80",
-            fontFamily: tokens.font.poppins,
-            fontSize: 13,
-            lineHeight: 1.45,
-          }}
-        >
-          {errorMessage(error)}
-        </Box>
-      ) : null}
 
       <Box sx={{ mt: 2.5 }}>
         <AuthButton
           type="submit"
           label={isLoading ? "Creating account…" : "Create Account"}
-          onClick={() => formik.handleSubmit()}
+          disabled={isLoading}
         />
       </Box>
 
