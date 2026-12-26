@@ -343,6 +343,8 @@ export const homeApi = {
     call<{ profiles?: Spotlight[] }>(`${PY}getspotlightprofilev2`, {
       query: { lat: c.latitude, long: c.longitude },
     }),
+  /** members with a published Mag story */
+  storyMembers: () => call<{ members?: { user_id: number; slug: string }[] }>(`${PY}getstorymembers`),
   discovery: () => call<{ meet_intents?: MeetIntent[] }>(`${PY}getdiscovery`),
   findPeopleConfig: () => call<FPConfig>(`${PY}findpeople/config`),
   refreshArea: (c: Coords) => call<object>(`${PY}findpeople/refresh-area`, { form: { ...c } }),

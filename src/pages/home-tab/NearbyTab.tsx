@@ -8,6 +8,7 @@ import FiltersSheet from "./FiltersSheet";
 import { useHome } from "./homeContext";
 import { Btn, Chip, ellipsis, EmptyState, H, noScrollbar, Photo, SearchField, SectionTitle, Sheet, Shimmer, Strip, SuggestPanel, useClickAway } from "./homeUi";
 import { proximityLabel, recents, walkMinutes } from "./homeUtils";
+import { StoryPill, useStories } from "./stories";
 
 const STORE = "nearby_search_recents_v1" as const;
 /** people search types (search_type), same numbers as iOS */
@@ -55,6 +56,7 @@ export default function NearbyTab({ active }: { active: boolean }) {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const allInterests = FlatPreferencesList();
+  const storyOf = useStories(active);
   const box = useClickAway<HTMLDivElement>(suggest, () => setSuggest(false));
 
   /* ------------------------------------------------------------- loading */
@@ -444,7 +446,7 @@ export default function NearbyTab({ active }: { active: boolean }) {
           <SectionTitle sx={{ mb: 1.25 }}>🌟 Spotlights</SectionTitle>
           <Strip label="Spotlights">
             {spotlights.map((s) => (
-              <SpotlightCard key={s.id} s={s} onClick={() => openScreen(s.id === home.userId ? "/profile" : `/user-profile/${s.id}`)} />
+              <SpotlightCard key={s.id} s={s} story={storyOf(s.id)} onClick={() => openScreen(s.id === home.userId ? "/profile" : `/user-profile/${s.id}`)} />
             ))}
           </Strip>
         </Box>
@@ -475,7 +477,7 @@ export default function NearbyTab({ active }: { active: boolean }) {
         ) : (
           <PeopleGrid dim={loading === "search"}>
             {shown.map((p) => (
-              <PersonCard key={p.id} p={p} find={isFind} mine={mine} busy={busyId === p.id} onOpen={() => openPerson(p)} onConnect={() => connect(p)} onInterest={(x) => runInterest(x)} />
+              <PersonCard key={p.id} p={p} story={storyOf(p.id)} find={isFind} mine={mine} busy={busyId === p.id} onOpen={() => openPerson(p)} onConnect={() => connect(p)} onInterest={(x) => runInterest(x)} />
             ))}
           </PeopleGrid>
         )}
@@ -505,29 +507,36 @@ const PlayDot = ({ size }: { size: number }) => (
   </Box>
 );
 
-function SpotlightCard({ s, onClick }: { s: Spotlight; onClick: () => void }) {
+function SpotlightCard({ s, story, onClick }: { s: Spotlight; story?: string; onClick: () => void }) {
   const name = `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim();
   const winner = !!s.is_winner_of_month && !!s.winner_month && s.winner_month <= 12;
   return (
-    <ButtonBase
-      aria-label={name}
-      onClick={onClick}
-      sx={{ position: "relative", flexShrink: 0, width: { xs: 150, md: 172 }, height: { xs: 180, md: 212 }, borderRadius: "18px", overflow: "hidden", border: `1px solid ${winner ? H.orange : "#383838"}`, "& img": { transition: "transform .5s" }, "&:hover img": { transform: "scale(1.06)" }, "&:focus-visible": { outline: `2px solid ${H.orange}` } }}
-    >
-      <Photo src={s.picture} alt="" />
-      <Box sx={{ position: "absolute", inset: 0, background: "linear-gradient(transparent 50%, rgba(0,0,0,.88))" }} />
-      {winner && (
-        <Box sx={{ position: "absolute", top: 8, left: 8, display: "flex", alignItems: "center", gap: 0.5, px: 1, py: 0.5, borderRadius: 999, background: "linear-gradient(90deg,#FFC83D,#EC7D30)", color: "#231400", fontFamily: H.font, fontSize: 11, fontWeight: 800 }}>
-          <Icon icon="ph:trophy-fill" width={13} /> $500 · {MONTHS[s.winner_month ?? 0]} {s.winner_year ?? ""}
+    <Box sx={{ position: "relative", flexShrink: 0 }}>
+      <ButtonBase
+        aria-label={name}
+        onClick={onClick}
+        sx={{ position: "relative", display: "block", width: { xs: 150, md: 172 }, height: { xs: 180, md: 212 }, borderRadius: "18px", overflow: "hidden", border: `1px solid ${winner ? H.orange : "#383838"}`, "& img": { transition: "transform .5s" }, "&:hover img": { transform: "scale(1.06)" }, "&:focus-visible": { outline: `2px solid ${H.orange}` } }}
+      >
+        <Photo src={s.picture} alt="" />
+        <Box sx={{ position: "absolute", inset: 0, background: "linear-gradient(transparent 50%, rgba(0,0,0,.88))" }} />
+        {winner && (
+          <Box sx={{ position: "absolute", top: story ? 40 : 8, left: 8, display: "flex", alignItems: "center", gap: 0.5, px: 1, py: 0.5, borderRadius: 999, background: "linear-gradient(90deg,#FFC83D,#EC7D30)", color: "#231400", fontFamily: H.font, fontSize: 11, fontWeight: 800 }}>
+            <Icon icon="ph:trophy-fill" width={13} /> $500 · {MONTHS[s.winner_month ?? 0]} {s.winner_year ?? ""}
+          </Box>
+        )}
+        <Box sx={{ position: "absolute", left: 12, right: s.audio_url === "1" ? 44 : 12, bottom: 11, textAlign: "left", fontFamily: H.font, fontSize: 15, fontWeight: 700, color: "#fff", ...ellipsis }}>{name}</Box>
+        {s.audio_url === "1" && <PlayDot size={30} />}
+      </ButtonBase>
+      {story && (
+        <Box sx={{ position: "absolute", top: 8, left: 8, display: "flex" }}>
+          <StoryPill compact slug={story} name={name} />
         </Box>
       )}
-      <Box sx={{ position: "absolute", left: 12, right: s.audio_url === "1" ? 44 : 12, bottom: 11, textAlign: "left", fontFamily: H.font, fontSize: 15, fontWeight: 700, color: "#fff", ...ellipsis }}>{name}</Box>
-      {s.audio_url === "1" && <PlayDot size={30} />}
-    </ButtonBase>
+    </Box>
   );
 }
 
-function PersonCard({ p, find, mine, busy, onOpen, onConnect, onInterest }: { p: Person; find: boolean; mine: Set<number>; busy: boolean; onOpen: () => void; onConnect: () => void; onInterest: (n: string) => void }) {
+function PersonCard({ p, story, find, mine, busy, onOpen, onConnect, onInterest }: { p: Person; story?: string; find: boolean; mine: Set<number>; busy: boolean; onOpen: () => void; onConnect: () => void; onInterest: (n: string) => void }) {
   const minutes = walkMinutes(p.distance);
   const near = proximityLabel(minutes);
   const st = p.confirmation_status ?? -1;
@@ -559,8 +568,9 @@ function PersonCard({ p, find, mine, busy, onOpen, onConnect, onInterest }: { p:
         </Box>
         <Btn kind={kind} loading={busy} disabled={label === "You Waved"} onClick={onConnect} sx={{ minWidth: 104, height: 42 }}>{label}</Btn>
       </Box>
-      {tags.length > 0 && (
-        <Box sx={{ mt: 1.5, display: "flex", gap: 1, overflowX: "auto", ...noScrollbar, maskImage: "linear-gradient(90deg,#000 90%,transparent)" }}>
+      {(story || tags.length > 0) && (
+        <Box sx={{ mt: 1.5, display: "flex", alignItems: "center", gap: 1, overflowX: "auto", ...noScrollbar, maskImage: "linear-gradient(90deg,#000 90%,transparent)" }}>
+          {story && <StoryPill slug={story} name={p.name} />}
           {tags.map((t) => (
             <Chip key={t.preference_type_id} small mine={mine.has(t.preference_type_id)} onClick={() => onInterest(t.preference_type)}>{t.preference_type}</Chip>
           ))}
