@@ -289,6 +289,15 @@ export default function HomePage() {
     { label: "Add Music", icon: "ph:music-notes", go: () => needApp("Open the app to add music.") },
   ];
 
+  /* wide screens: the top bar is see-through until the page scrolls under it */
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   const segmented = (
     <Box
       role="tablist"
@@ -439,9 +448,10 @@ export default function HomePage() {
               px: { xs: 2, sm: 3, lg: 5 },
               pt: { xs: 2, md: 2.25 },
               pb: 1.5,
-              background: { md: "linear-gradient(rgba(18,14,11,.96), rgba(18,14,11,.86))" },
-              backdropFilter: { md: "blur(18px)" },
-              borderBottom: { md: `1px solid ${H.line}` },
+              background: { md: scrolled ? "rgba(24,18,14,.92)" : "transparent" },
+              backdropFilter: { md: scrolled ? "blur(18px)" : "none" },
+              borderBottom: { md: `1px solid ${scrolled ? H.line : "transparent"}` },
+              transition: "background .2s, border-color .2s",
             }}
           >
             <Box sx={{ maxWidth: 1240, mx: "auto", display: "flex", alignItems: "center", gap: { xs: 1, md: 3 } }}>
