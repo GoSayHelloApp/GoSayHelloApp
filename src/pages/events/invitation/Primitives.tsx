@@ -888,7 +888,8 @@ export function AttendeeStrip({
   const firstNames = avatars
     .map((a) => (a.user_name || "").trim().split(/\s+/)[0])
     .filter((n) => n && n.length > 1)
-    .slice(0, 8);
+    .slice(0, 3);
+  const others = count - firstNames.length; // going, but not named
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
@@ -940,10 +941,8 @@ export function AttendeeStrip({
             mt: 0.25,
           }}
         >
-          {firstNames.slice(0, 3).join(", ")}
-          {count > firstNames.slice(0, 3).length
-            ? ` and ${count - 3} other${count - 3 === 1 ? "" : "s"}`
-            : ""}
+          {firstNames.join(", ")}
+          {others > 0 ? ` and ${others} other${others === 1 ? "" : "s"}` : ""}
         </Box>
       )}
     </Box>

@@ -12,6 +12,8 @@ import { Reveal, SectionLabel } from "../Primitives";
 // there are none, and opens a full viewer (photo lightbox or video reel) on tap.
 
 interface EventGalleriesSectionProps {
+  /** Home opens the gallery inside its own page */
+  onOpen?: (galleryId: number) => void;
   eventId: number;
   accent: string;
   numeral?: string;
@@ -118,11 +120,11 @@ const GalleryTile: React.FC<{ gallery: Gallery; accent: string; onOpen: () => vo
   );
 };
 
-const EventGalleriesSection: React.FC<EventGalleriesSectionProps> = ({ eventId, accent, numeral }) => {
+const EventGalleriesSection: React.FC<EventGalleriesSectionProps> = ({ eventId, accent, numeral, onOpen }) => {
   const { data } = useGetPublicEventGalleriesQuery({ event_id: eventId });
   const navigate = useNavigate();
   const openGallery = (g: Gallery) =>
-    navigate(`/event-details/${eventId}/gallery/${g.id}`, { state: { accent } });
+    onOpen ? onOpen(g.id) : navigate(`/event-details/${eventId}/gallery/${g.id}`, { state: { accent } });
 
   // Show every public gallery — even when it has no photos/videos yet (empty card).
   const galleries = (data?.galleries ?? []).filter((g) => g.visibility === "public");

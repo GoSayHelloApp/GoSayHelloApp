@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Box, CircularProgress, Snackbar, Slide } from "@mui/material";
 import { Icon } from "@iconify/react";
 import { useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { useGetPublicGalleryQuery } from "../../services/events/galleryApi";
 import type { GalleryPost, PublicGalleryResponse } from "../../models/responseModels/galleries";
 import { listTokens as tokens, useDarkCanvas, pageContainerSx } from "./listTokens";
+import HomeBackButton from "./HomeBackButton";
 import { withAlpha } from "./invitation/useColorExtraction";
 import PublicHeader from "../../components/events/PublicHeader";
 import OpenApp from "../../components/events/OpenApp";
@@ -16,13 +17,33 @@ import { PullSpinner } from "./invitation/gallery/PullSpinner";
 // Public gallery detail page (its own URL): /event-details/:eventId/gallery/:galleryId
 // Same header as the event page (logo + back + Join Us / Login + Open app). Photo/cover galleries render as a
 // card feed; video galleries as a one-card-per-screen reel.
-const GalleryDetailPage = () => {
+interface Props {
+  /** Set by the web app's Home, which shows the gallery inside its own page: no website header. */
+  home?: { eventId: number; galleryId: number };
+  onBack?: () => void;
+}
+
+const GalleryDetailPage = ({ home, onBack }: Props) => {
   useDarkCanvas();
-  const { eventId, galleryId } = useParams<{ eventId: string; galleryId: string }>();
+  const params = useParams<{ eventId: string; galleryId: string }>();
+  const inHome = !!home;
+  const eventId = home ? String(home.eventId) : params.eventId;
+  const galleryId = home ? String(home.galleryId) : params.galleryId;
   const navigate = useNavigate();
   const location = useLocation();
   const accent =
-    (location.state as { accent?: string } | null)?.accent || tokens.color.fallbackAccent;
+    (location.state as { accent?: string } | null)?.accent || (inHome ? tokens.color.brandOrange : tokens.color.fallbackAccent);
+
+  // Inside Home the feed fills what is left under Home's bars.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    if (!inHome) return;
+    const measure = () => rootRef.current && setTop(Math.round(rootRef.current.getBoundingClientRect().top + window.scrollY));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [inHome]);
 
   const [openApp, setOpenApp] = useState(false);
   const [openAppText, setOpenAppText] = useState("Open the GoSayHELLO app to continue.");
@@ -97,11 +118,12 @@ const GalleryDetailPage = () => {
   }, [targetPostId, isReel, isFetching, posts.length]);
 
   const goBack = () => {
+    if (onBack) return onBack();
     if (window.history.length > 1) navigate(-1);
     else navigate(`/event-details/${eventId}`);
   };
 
-  const goToEvent = () => navigate(`/event-details/${eventId}`);
+  const goToEvent = () => (onBack ? onBack() : navigate(`/event-details/${eventId}`));
 
   // Share the same link iOS shares: the /share-gallery/{token} unfurl page (rich preview,
   // opens the app / App Store). Uses the native share sheet, else copies the link.
@@ -156,13 +178,20 @@ const GalleryDetailPage = () => {
 
   return (
     <Box
+      ref={rootRef}
       sx={{
         position: "relative",
-        height: "100vh",
+        boxSizing: "border-box", // passed on to everything inside (Home's main is content-box)
+        // Home: phones use the whole screen; wider ones stop just above the bottom, eating Home's own bottom padding
+        height: inHome
+          ? { xs: `calc(100dvh - ${top}px)`, md: `calc(100dvh - ${top + 16}px)` }
+          : "100vh",
+        minHeight: inHome ? 380 : undefined,
+        mb: inHome ? { md: "-48px" } : 0,
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
-        background: tokens.color.paper,
+        background: inHome ? "none" : tokens.color.paper,
         color: tokens.color.inkPrimary,
         fontFamily: tokens.font.sans,
       }}
@@ -171,6 +200,7 @@ const GalleryDetailPage = () => {
       <Box
         aria-hidden
         sx={{
+          display: inHome ? "none" : "block",
           position: "absolute",
           top: 0,
           left: 0,
@@ -186,14 +216,16 @@ const GalleryDetailPage = () => {
       />
 
       {/* Shared public header */}
-      <Box sx={{ flexShrink: 0, position: "relative", zIndex: 2 }}>
-        <PublicHeader
-          accent={accent}
-          onBack={goBack}
-          onOpenApp={() => promptOpenApp("Open the GoSayHELLO app to continue.")}
-          backLabel="Back"
-        />
-      </Box>
+      {!inHome && (
+        <Box sx={{ flexShrink: 0, position: "relative", zIndex: 2 }}>
+          <PublicHeader
+            accent={accent}
+            onBack={goBack}
+            onOpenApp={() => promptOpenApp("Open the GoSayHELLO app to continue.")}
+            backLabel="Back"
+          />
+        </Box>
+      )}
 
       {/* Gallery title */}
       <Box
@@ -201,11 +233,11 @@ const GalleryDetailPage = () => {
           flexShrink: 0,
           position: "relative",
           zIndex: 2,
-          ...pageContainerSx,
-          pt: { xs: 2, md: 3 },
+          ...(inHome ? { pt: 1, pl: "54px" } : { ...pageContainerSx, pt: { xs: 2, md: 3 } }),
           pb: { xs: 1.5, md: 2 },
         }}
       >
+        {inHome && <HomeBackButton onClick={goBack} sx={{ position: "absolute", left: 0, top: 8 }} />}
         {gallery?.event_name && (
           <Box
             sx={{
@@ -254,7 +286,8 @@ const GalleryDetailPage = () => {
             sx={{
               appearance: "none",
               cursor: "pointer",
-              display: "inline-flex",
+              // phones, inside Home: the back arrow already goes there, leave the room to the title
+              display: { xs: inHome ? "none" : "inline-flex", sm: "inline-flex" },
               alignItems: "center",
               gap: 0.75,
               px: 1.75,
@@ -441,7 +474,7 @@ const GalleryDetailPage = () => {
           right: 0,
           bottom: { xs: 24, md: 32 },
           zIndex: 6,
-          ...pageContainerSx,
+          ...(inHome ? { px: 2 } : pageContainerSx),
           display: "flex",
           justifyContent: "flex-end",
           pointerEvents: "none",

@@ -11,7 +11,7 @@ import Main from "../ui/layout/main";
 import Home from "../pages/home/home";
 import EventDetails from "../pages/events/eventDetails";
 import EventAuthorizedScanners from "../pages/events/EventAuthorizedScanners";
-import Middle from "../ui/layout/middle/middle";
+import HomePage from "../pages/home-tab/HomePage";
 import PublicEventDetails from "../pages/events/publicEventDetails";
 import GalleryDetailPage from "../pages/events/GalleryDetailPage";
 import EventsListPage from "../pages/events/EventsListPage";
@@ -115,6 +115,10 @@ const routes: RouteObject[] = [
         ),
       },
       {
+        path: "/nearby",
+        element: <HomePage />,
+      },
+      {
         path: "/",
         element: <Main />,
         children: [
@@ -128,11 +132,6 @@ const routes: RouteObject[] = [
               {
                 path: "events/:eventId/authorized-scanners",
                 element: <EventAuthorizedScanners />,
-              },
-              {
-                path: "nearby",
-                element: <Middle />,
-                index: true,
               },
               {
                 path: "event-scheduler",

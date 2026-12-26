@@ -13,6 +13,7 @@ import {
   HeaderOpenAppButton,
   headerBarSx,
 } from "../../components/events/PublicHeader";
+import HomeBackButton from "./HomeBackButton";
 import { withAlpha } from "./invitation/useColorExtraction";
 import EventFooter from "../../components/events/eventFooter";
 import { usePublicEventTickets } from "../../hooks/usePublicEventTickets";
@@ -45,9 +46,17 @@ import {
 
 const accent = tokens.color.brandOrange;
 
-export default function PublicEventTicketsPage() {
+interface Props {
+  /** Set by the web app's Home, which shows the tickets inside its own page: no website header or footer. */
+  homeEventId?: number;
+  onBack?: () => void;
+}
+
+export default function PublicEventTicketsPage({ homeEventId, onBack }: Props) {
   useDarkCanvas();
-  const { eventId } = useParams<{ eventId: string }>();
+  const params = useParams<{ eventId: string }>();
+  const inHome = !!homeEventId;
+  const eventId = inHome ? String(homeEventId) : params.eventId;
   const navigate = useNavigate();
   const { event, tickets, isLoading, error } = usePublicEventTickets(eventId);
   // Organizer's "Hide ticket count" (set in the app): guests don't see how many tickets there are or are left.
@@ -182,6 +191,7 @@ export default function PublicEventTicketsPage() {
       setPurchased(null);
       return;
     }
+    if (onBack) return onBack();
     // We arrive here from the event detail (via "Buy Tickets"), so prefer
     // browser-history back; fall back to the event-details path / events list.
     if (window.history.length > 1) {
@@ -199,17 +209,19 @@ export default function PublicEventTicketsPage() {
     <Box
       sx={{
         position: "relative",
-        minHeight: "100vh",
-        background: tokens.color.paper,
+        minHeight: inHome ? 0 : "100vh",
+        background: inHome ? "none" : tokens.color.paper,
         color: tokens.color.inkPrimary,
         fontFamily: tokens.font.sans,
-        overflowX: "clip",
+        overflowX: inHome ? "visible" : "clip",
+        boxSizing: "border-box", // passed on to everything inside (Home's main is content-box)
       }}
     >
-      {/* Soft top wash */}
+      {/* Soft top wash (Home has its own) */}
       <Box
         aria-hidden
         sx={{
+          display: inHome ? "none" : "block",
           position: "absolute",
           top: 0,
           left: 0,
@@ -228,94 +240,97 @@ export default function PublicEventTicketsPage() {
       />
 
       {/* Top bar */}
-      <Box sx={headerBarSx}>
-        <Box
-          sx={{
-            ...pageContainerSx,
-            py: { xs: 1.5, md: 2 },
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: { xs: 1, sm: 2 },
-          }}
-        >
-          <Box
-            component="a"
-            href="/events-list"
-            sx={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 1,
-              textDecoration: "none",
-            }}
-          >
-            <HeaderLogo />
-          </Box>
-
+      {!inHome && (
+        <Box sx={headerBarSx}>
           <Box
             sx={{
+              ...pageContainerSx,
+              py: { xs: 1.5, md: 2 },
               display: "flex",
               alignItems: "center",
-              gap: { xs: 0.75, md: 1.5 },
+              justifyContent: "space-between",
+              gap: { xs: 1, sm: 2 },
             }}
           >
             <Box
-              component="button"
-              type="button"
-              onClick={goBack}
-              aria-label="Back to event"
+              component="a"
+              href="/events-list"
               sx={{
-                appearance: "none",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 0.5,
-                // phones: arrow only, so Login + Open app still fit
-                px: { xs: 0.5, sm: 1.25 },
-                py: 1,
-                color: tokens.color.inkPrimary,
-                fontFamily: tokens.font.sans,
-                fontSize: { xs: 12, md: 13 },
-                fontWeight: 600,
-                letterSpacing: "0.01em",
-                outline: "none",
-                WebkitTapHighlightColor: "transparent",
-                transition: `color 200ms ${tokens.motion.swift}`,
-                "& .back": {
-                  display: "inline-flex",
-                  transition: `transform 220ms ${tokens.motion.swift}`,
-                },
-                "&:hover": { color: accent },
-                "&:hover .back": { transform: "translateX(-3px)" },
+                gap: 1,
+                textDecoration: "none",
               }}
             >
-              <Box component="span" className="back">
-                <Icon icon="ph:arrow-left-bold" width={16} />
-              </Box>
-              <Box
-                component="span"
-                sx={{ display: { xs: "none", sm: "inline" } }}
-              >
-                Back to event
-              </Box>
+              <HeaderLogo />
             </Box>
-            <HeaderJoinButton />
-            <HeaderOpenAppButton onClick={() => openGoSayHelloApp(eventId)} />
+
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: { xs: 0.75, md: 1.5 },
+              }}
+            >
+              <Box
+                component="button"
+                type="button"
+                onClick={goBack}
+                aria-label="Back to event"
+                sx={{
+                  appearance: "none",
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 0.5,
+                  // phones: arrow only, so Login + Open app still fit
+                  px: { xs: 0.5, sm: 1.25 },
+                  py: 1,
+                  color: tokens.color.inkPrimary,
+                  fontFamily: tokens.font.sans,
+                  fontSize: { xs: 12, md: 13 },
+                  fontWeight: 600,
+                  letterSpacing: "0.01em",
+                  outline: "none",
+                  WebkitTapHighlightColor: "transparent",
+                  transition: `color 200ms ${tokens.motion.swift}`,
+                  "& .back": {
+                    display: "inline-flex",
+                    transition: `transform 220ms ${tokens.motion.swift}`,
+                  },
+                  "&:hover": { color: accent },
+                  "&:hover .back": { transform: "translateX(-3px)" },
+                }}
+              >
+                <Box component="span" className="back">
+                  <Icon icon="ph:arrow-left-bold" width={16} />
+                </Box>
+                <Box
+                  component="span"
+                  sx={{ display: { xs: "none", sm: "inline" } }}
+                >
+                  Back to event
+                </Box>
+              </Box>
+              <HeaderJoinButton />
+              <HeaderOpenAppButton onClick={() => openGoSayHelloApp(eventId)} />
+            </Box>
           </Box>
         </Box>
-      </Box>
+      )}
 
       <Box
         sx={{
           position: "relative",
           zIndex: 1,
-          ...pageContainerSx,
-          pt: { xs: 1.5, sm: 1.75, md: 2 },
-          pb: { xs: 6, sm: 8, md: 10 },
+          ...(inHome
+            ? { pt: 1, pb: { xs: 6, md: 0 } }
+            : { ...pageContainerSx, pt: { xs: 1.5, sm: 1.75, md: 2 }, pb: { xs: 6, sm: 8, md: 10 } }),
         }}
       >
+        {inHome && <HomeBackButton onClick={goBack} sx={{ mb: 2, position: { xs: "sticky", md: "static" }, top: "calc(12px + env(safe-area-inset-top))", zIndex: 5 }} />}
         {purchased ? (
           <PurchasedTicketsView
             tickets={purchased.tickets}
@@ -593,9 +608,11 @@ export default function PublicEventTicketsPage() {
         )}
 
         {/* Footer */}
-        <Box sx={{ mt: { xs: 8, md: 12 } }}>
-          <EventFooter />
-        </Box>
+        {!inHome && (
+          <Box sx={{ mt: { xs: 8, md: 12 } }}>
+            <EventFooter />
+          </Box>
+        )}
       </Box>
 
       {/* Email capture modal */}
