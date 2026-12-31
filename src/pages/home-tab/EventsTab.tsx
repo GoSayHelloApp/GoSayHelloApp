@@ -30,7 +30,8 @@ const NONE: Filters = { name: "", keywords: [], city: null, category: null, date
 const FILLER = new Set("event events things stuff near with from this that next week weekend today tonight tomorrow month free paid some find show want where what around live".split(" "));
 
 const isSaved = (e: HomeEvent) => !!e.is_already_saved && String(e.is_already_saved) !== "0";
-const people = (e: HomeEvent) => (e.no_of_users_saved_event ?? 0) + (e.guest_rsvp_count ?? 0);
+/** the total already includes the guest (email) RSVPs */
+const people = (e: HomeEvent) => e.no_of_users_saved_event ?? 0;
 const time = (d: Date | null) => d?.getTime() ?? Number.MAX_SAFE_INTEGER;
 const startOf = (e: HomeEvent) => time(eventDate(e.start_date, e.start_time, e.address_1));
 
