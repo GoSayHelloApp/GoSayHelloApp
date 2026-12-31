@@ -4,7 +4,7 @@ import { homeApi } from "../../services/home/homeApi";
 import { H } from "./homeUi";
 
 /**
- * Members with a published GoSayHELLO Mag story, for the "🔥 Story" button (same as iOS and Android):
+ * Members with a published GoSayHELLO Mag story, for the "🔥 Mag" button (same as iOS and Android):
  * the list is saved in the browser, shown right away, and refreshed in the background at most every 2 minutes.
  */
 type Slugs = Record<number, string>;
@@ -67,19 +67,25 @@ export function useStories(active: boolean): (userId: number) => string | undefi
   return (id) => slugs[id] ?? FEATURES[id];
 }
 
-/** White "🔥 Story" pill; opens the story on the Mag website in a new tab. */
-export function StoryPill({ slug, name, compact }: { slug: string; name: string; compact?: boolean }) {
+/** "🔥 Mag" button; opens the story on the Mag website in a new tab. White pill, or a black badge on Spotlight cards. */
+export function StoryPill({ slug, name, badge }: { slug: string; name: string; badge?: boolean }) {
   return (
     <Box
       component="a"
       href={`https://gosayhello.io/mag/stories/${encodeURIComponent(slug)}`}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`View ${name}'s story (opens in a new tab)`}
+      aria-label={`View ${name}'s Mag story (opens in a new tab)`}
       onClick={(e: React.MouseEvent) => e.stopPropagation()}
-      sx={{ position: "relative", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 0.5, height: compact ? 26 : 30, px: compact ? 1.125 : 1.5, borderRadius: 999, background: "#fff", color: H.orange, fontFamily: H.font, fontSize: compact ? 11 : 12.5, fontWeight: 700, whiteSpace: "nowrap", textDecoration: "none", boxShadow: compact ? "0 2px 8px rgba(0,0,0,.25)" : "none", transition: "background .2s", "&:hover": { background: "#FFE9DA" }, "&:focus-visible": { outline: `2px solid ${H.orange}`, outlineOffset: 2 }, ...(compact && { "&::after": { content: '""', position: "absolute", inset: -8 } }) }}
+      sx={{
+        position: "relative", flexShrink: 0, display: "inline-flex", alignItems: "center", borderRadius: 999, color: H.orange, fontFamily: H.font, whiteSpace: "nowrap", textDecoration: "none", transition: "background .2s",
+        "&:focus-visible": { outline: `2px solid ${H.orange}`, outlineOffset: 2 },
+        ...(badge
+          ? { flexDirection: "column", justifyContent: "center", gap: "2px", width: 34, height: 44, background: "#000", fontSize: 11.5, lineHeight: 1.15, fontWeight: 600, "&:hover": { background: "#241A13" }, "&::after": { content: '""', position: "absolute", inset: -8 } }
+          : { gap: 0.5, height: 30, px: 1.5, background: "#fff", fontSize: 12.5, fontWeight: 700, "&:hover": { background: "#FFE9DA" } }),
+      }}
     >
-      <span aria-hidden>🔥</span>Story
+      <span aria-hidden style={badge ? { fontSize: 14 } : undefined}>🔥</span>Mag
     </Box>
   );
 }

@@ -7,8 +7,8 @@ import { getStartUp } from "../../utils/tokenStorage";
  */
 
 const withSlash = (u: string) => u.replace(/\/?$/, "/");
-const PHP = withSlash(process.env.REACT_APP_BACKEND_BASE_URL || "https://apis.gosayhelloapp.com/api");
-const PY = withSlash(process.env.REACT_APP_PYTHON_API_BASE_URL || "https://pythonapi.gosayhelloapp.com");
+export const PHP = withSlash(process.env.REACT_APP_BACKEND_BASE_URL || "https://apis.gosayhelloapp.com/api");
+export const PY = withSlash(process.env.REACT_APP_PYTHON_API_BASE_URL || "https://pythonapi.gosayhelloapp.com");
 
 /* ------------------------------------------------------------------ models */
 
@@ -219,7 +219,7 @@ export class HomeApiError extends Error {
   }
 }
 
-type Params = Record<string, string | number | boolean | null | undefined>;
+export type Params = Record<string, string | number | boolean | null | undefined>;
 
 const clean = (p: Params) => {
   const out = new URLSearchParams();
@@ -239,17 +239,25 @@ interface ErrorBody {
   message?: string;
 }
 
-async function call<T>(
+export async function call<T>(
   url: string,
-  opts: { form?: Params; json?: object; query?: Params; signal?: AbortSignal } = {}
+  opts: {
+    form?: Params;
+    json?: object;
+    /** text and pictures together (multipart) */
+    upload?: FormData;
+    query?: Params;
+    method?: "PUT" | "DELETE";
+    signal?: AbortSignal;
+  } = {}
 ): Promise<T> {
   const token = getStartUp()?.access_token;
   try {
     const res = await axios.request<T & ErrorBody>({
       url,
-      method: opts.form || opts.json ? "POST" : "GET",
+      method: opts.method ?? (opts.form || opts.json || opts.upload ? "POST" : "GET"),
       params: opts.query && clean(opts.query),
-      data: opts.form ? clean(opts.form) : opts.json,
+      data: opts.upload ?? (opts.form ? clean(opts.form) : opts.json),
       signal: opts.signal,
       timeout: 60000,
       headers: {
@@ -284,7 +292,7 @@ async function call<T>(
   }
 }
 
-const uid = () => getStartUp()?.id ?? 0;
+export const uid = () => getStartUp()?.id ?? 0;
 
 export interface Coords {
   latitude: number;

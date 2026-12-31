@@ -21,9 +21,8 @@ import ChangePassword from "../pages/change-password/ChangePassword";
 import Privacy from "../pages/privacy/Privacy";
 import PremiumSubscription from "../pages/premium-subscription/premiumSubscription";
 import BlockUser from "../pages/block-user/BlockUser";
-import UserProfile from "../pages/user-profile/userProfile";
+import ProfileRedirect from "../pages/user-profile/ProfileRedirect";
 import UserPostDetails from "../pages/user-profile/UserPostDetails";
-import OtherUserProfile from "../pages/user-profile/otherUserProfile";
 import UserListByLocation from "../pages/user-profile/UserListByLocation";
 import ReportUser from "../pages/user-profile/ReportUser";
 import CreatePost from "../pages/posts/CreatePost";
@@ -178,7 +177,7 @@ const routes: RouteObject[] = [
           },
           {
             path: "profile",
-            element: <UserProfile />,
+            element: <ProfileRedirect />,
             // index: true,
             children: [
               {
@@ -220,7 +219,7 @@ const routes: RouteObject[] = [
           },
           {
             path: "user-profile/:userId",
-            element: <OtherUserProfile />,
+            element: <ProfileRedirect />,
           },
           {
             path: "users-by-location",

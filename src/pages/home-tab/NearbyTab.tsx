@@ -501,8 +501,9 @@ const PeopleGrid = ({ children, dim }: { children: React.ReactNode; dim?: boolea
   </Box>
 );
 
-const PlayDot = ({ size }: { size: number }) => (
-  <Box aria-label="Has a voice intro" role="img" sx={{ position: "absolute", right: 6, bottom: 6, width: size, height: size, borderRadius: "50%", display: "grid", placeItems: "center", background: "#fff", color: H.orange, boxShadow: "0 2px 8px rgba(0,0,0,.4)" }}>
+/** White on people cards; black and above the name on Spotlight cards */
+const PlayDot = ({ size, dark }: { size: number; dark?: boolean }) => (
+  <Box aria-label="Has a voice intro" role="img" sx={{ position: "absolute", right: dark ? 8 : 6, bottom: dark ? 36 : 6, width: size, height: size, borderRadius: "50%", display: "grid", placeItems: "center", background: dark ? "#000" : "#fff", color: H.orange, boxShadow: "0 2px 8px rgba(0,0,0,.4)" }}>
     <Icon icon="ph:play-fill" width={size * 0.5} />
   </Box>
 );
@@ -520,16 +521,16 @@ function SpotlightCard({ s, story, onClick }: { s: Spotlight; story?: string; on
         <Photo src={s.picture} alt="" />
         <Box sx={{ position: "absolute", inset: 0, background: "linear-gradient(transparent 50%, rgba(0,0,0,.88))" }} />
         {winner && (
-          <Box sx={{ position: "absolute", top: story ? 40 : 8, left: 8, display: "flex", alignItems: "center", gap: 0.5, px: 1, py: 0.5, borderRadius: 999, background: "linear-gradient(90deg,#FFC83D,#EC7D30)", color: "#231400", fontFamily: H.font, fontSize: 11, fontWeight: 800 }}>
+          <Box sx={{ position: "absolute", top: story ? 58 : 8, left: 8, display: "flex", alignItems: "center", gap: 0.5, px: 1, py: 0.5, borderRadius: 999, background: "linear-gradient(90deg,#FFC83D,#EC7D30)", color: "#231400", fontFamily: H.font, fontSize: 11, fontWeight: 800 }}>
             <Icon icon="ph:trophy-fill" width={13} /> $500 · {MONTHS[s.winner_month ?? 0]} {s.winner_year ?? ""}
           </Box>
         )}
-        <Box sx={{ position: "absolute", left: 12, right: s.audio_url === "1" ? 44 : 12, bottom: 11, textAlign: "left", fontFamily: H.font, fontSize: 15, fontWeight: 700, color: "#fff", ...ellipsis }}>{name}</Box>
-        {s.audio_url === "1" && <PlayDot size={30} />}
+        <Box sx={{ position: "absolute", left: 12, right: 12, bottom: 11, textAlign: "left", fontFamily: H.font, fontSize: 15, fontWeight: 700, color: "#fff", ...ellipsis }}>{name}</Box>
+        {s.audio_url === "1" && <PlayDot dark size={30} />}
       </ButtonBase>
       {story && (
         <Box sx={{ position: "absolute", top: 8, left: 8, display: "flex" }}>
-          <StoryPill compact slug={story} name={name} />
+          <StoryPill badge slug={story} name={name} />
         </Box>
       )}
     </Box>

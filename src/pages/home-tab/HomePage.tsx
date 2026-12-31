@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, ButtonBase, CircularProgress, Dialog, Menu, MenuItem, Snackbar } from "@mui/material";
 import { Icon } from "@iconify/react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { createSearchParams, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import logo from "../../assets/website/gosayhello-logo-orange-white.svg";
 import OpenApp from "../../components/events/OpenApp";
 import { useSignedInUser } from "../../components/auth/AccountMenu";
@@ -23,6 +23,8 @@ import HomeBackButton from "../events/HomeBackButton";
 import GalleryDetailPage from "../events/GalleryDetailPage";
 import PublicEventDetails from "../events/publicEventDetails";
 import PublicEventTicketsPage from "../events/PublicEventTicketsPage";
+import { PlayerBar } from "../user-profile/player";
+import ProfileView from "../user-profile/ProfileView";
 import { CalendarSheet } from "./eventUi";
 import { Btn, ellipsis, EmptyState, H, Photo, Sheet } from "./homeUi";
 import { CalendarItem, timeAgo, recents } from "./homeUtils";
@@ -46,7 +48,7 @@ const ALIAS: Record<string, TabKey> = { nearby: "nearby", people: "nearby", even
 
 const HOT_URL = "https://gosayhello.io/mag/stories";
 const RAIL = 232;
-/** Only Home is ready on the web. Everything that leaves it shows "Coming soon" until this is true. */
+/** Only Home and the profiles are ready on the web. Everything else shows "Coming soon" until this is true. */
 const OTHER_SCREENS_READY: boolean = false;
 /** Same for the details popup of external events (RSVP on their cards works). */
 const EXTERNAL_DETAILS_READY: boolean = false;
@@ -72,16 +74,26 @@ export default function HomePage() {
   // `logout` changes while it runs; keep `fail` (and so the tabs) from reloading because of that
   const logoutRef = useRef(logout);
   logoutRef.current = logout;
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const tab: TabKey = ALIAS[params.get("tab") ?? ""] ?? "nearby";
   /** ?event=3318: that event's details are shown here instead of the tab */
   const eventId = /^\d+$/.test(params.get("event") ?? "") ? Number(params.get("event")) : 0;
   /** …or its tickets (?view=tickets) or one of its galleries (?gallery=12) */
   const galleryId = eventId && /^\d+$/.test(params.get("gallery") ?? "") ? Number(params.get("gallery")) : 0;
   const inside = galleryId ? `gallery-${galleryId}` : eventId && params.get("view") === "tickets" ? "tickets" : "";
-  /** phones: an open event (tickets, gallery) takes the whole screen, without Home's bars */
-  const full = !!eventId;
-  const { state: linkState } = useLocation();
+  const userId = user?.id ?? 0;
+  /** ?profile=42: that member's profile is shown here; an event opened from it goes on top */
+  const profileId = /^\d+$/.test(params.get("profile") ?? "") ? Number(params.get("profile")) : 0;
+  const onProfile = !!profileId && !eventId;
+  /** phones: an open event (tickets, gallery) or another member takes the whole screen, without Home's bars */
+  const full = !!eventId || (onProfile && profileId !== userId);
+  const { state, key: viewKey } = useLocation();
+  const linkState = state as { fromHome?: boolean; root?: boolean } | null;
+  /** profiles opened one from another stay alive below, so Back shows them as they were */
+  const [profiles, setProfiles] = useState<number[]>([]);
+  useEffect(() => {
+    setProfiles((l) => (!profileId ? (l.length ? [] : l) : l.includes(profileId) ? l : [...l, profileId].slice(-6)));
+  }, [profileId]);
   const [visited, setVisited] = useState<Set<TabKey>>(() => new Set([tab]));
   useEffect(() => setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab))), [tab]);
 
@@ -128,46 +140,63 @@ export default function HomePage() {
   }, []);
   const [toast, setToastState] = useState({ text: "", id: 0, open: false });
   const setToast = useCallback((text: string) => setToastState((t) => ({ text, id: t.id + 1, open: true })), []);
+  const [going, setGoing] = useState<WhosGoing | null>(null);
+  /** where each view was scrolled to when something opened on top of it, so Back lands on the same spot */
+  const scrollAt = useRef(new Map<string, number>());
+  const here = useRef({ tab, profileId, eventId, viewKey });
+  here.current = { tab, profileId, eventId, viewKey };
+  /** shows something on top of what is on screen now */
+  const open = useCallback(
+    (what: { profile?: number; event?: number; view?: string; gallery?: string }, root = false) => {
+      const { tab, profileId, viewKey } = here.current;
+      const profile = what.profile ?? profileId;
+      scrollAt.current.set(viewKey, window.scrollY);
+      const next: Record<string, string> = { tab };
+      if (profile) next.profile = String(profile);
+      if (what.event) next.event = String(what.event);
+      if (what.view) next.view = what.view;
+      if (what.gallery) next.gallery = what.gallery;
+      navigate({ search: `?${createSearchParams(next)}` }, { state: { fromHome: true, root } });
+    },
+    [navigate]
+  );
+  const openProfile = useCallback(
+    (id: number, root = false) => {
+      if (id && (id !== here.current.profileId || here.current.eventId)) open({ profile: id }, root);
+    },
+    [open]
+  );
   const openScreen = useCallback(
     (to: string) => {
-      if (!OTHER_SCREENS_READY) setToast("Coming soon");
+      const member = to === "/profile" ? userId : Number(/^\/user-profile\/(\d+)$/.exec(to)?.[1] ?? 0);
+      if (member) {
+        setGoing(null);
+        openProfile(member);
+      } else if (!OTHER_SCREENS_READY) setToast("Coming soon");
       else if (/^https:/.test(to)) window.open(to, "_blank", "noopener");
       else navigate(to);
     },
-    [navigate, setToast]
+    [navigate, setToast, openProfile, userId]
   );
   const openExternal = useCallback((show: () => void) => (EXTERNAL_DETAILS_READY ? show() : setToast("Coming soon")), [setToast]);
-  /** where the list / the event was scrolled to, so Back lands on the same spot */
-  const listY = useRef<number | null>(null);
-  const eventY = useRef<number | null>(null);
-  const openEvent = useCallback(
-    (id: number | undefined) => {
-      if (!id) return;
-      listY.current = window.scrollY;
-      eventY.current = null;
-      setParams({ tab, event: String(id) }, { state: { fromHome: true } });
-    },
-    [setParams, tab]
-  );
-  const openInEvent = (what: { view: "tickets" } | { gallery: string }) => {
-    eventY.current = window.scrollY;
-    setParams({ tab, event: String(eventId), ...what }, { state: { fromHome: true } });
-  };
-  /** tickets / gallery → event → tab */
+  const openEvent = useCallback((id: number | undefined) => id && open({ event: id }), [open]);
+  const openInEvent = (what: { view: "tickets" } | { gallery: string }) => open({ event: eventId, ...what });
+  /** tickets / gallery → event → profile → tab */
   const back = () => {
-    if ((linkState as { fromHome?: boolean } | null)?.fromHome) navigate(-1);
-    else setParams(inside ? { tab, event: String(eventId) } : { tab }, { replace: true });
+    if (linkState?.fromHome) return navigate(-1);
+    const next: Record<string, string> = { tab };
+    if (inside) next.event = String(eventId);
+    if (profileId && eventId) next.profile = String(profileId);
+    navigate({ search: `?${createSearchParams(next)}` }, { replace: true });
   };
   useEffect(() => {
-    if (inside) return;
-    if (!eventId) document.title = "GoSayHELLO"; // the event details put the event's name there
-    const y = eventId ? eventY : listY;
-    if (y.current !== null) window.scrollTo(0, y.current);
-    y.current = null;
-  }, [eventId, inside]);
+    if (!eventId && !profileId) document.title = "GoSayHELLO"; // events and profiles put their own name there
+  }, [eventId, profileId]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrollAt.current.get(viewKey) ?? 0);
+  }, [viewKey, profiles]);
   const [place, setPlace] = useState<Coords | null>(null);
   const [cal, setCal] = useState<CalendarItem | null>(null);
-  const [going, setGoing] = useState<WhosGoing | null>(null);
   const [change, setChange] = useState<RsvpChange | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -212,7 +241,6 @@ export default function HomePage() {
 
   const prefs = user?.UserPreferences;
   const myInterestIds = useMemo(() => new Set((prefs ?? []).map((p) => p.preference_type_id)), [prefs]);
-  const userId = user?.id ?? 0;
 
   const ctx = useMemo<HomeContextValue>(
     () => ({
@@ -221,6 +249,7 @@ export default function HomePage() {
       coords,
       refreshCoords,
       show,
+      toast: setToast,
       fail,
       needApp,
       openScreen,
@@ -234,12 +263,11 @@ export default function HomePage() {
       change,
       setChange,
     }),
-    [userId, myInterestIds, coords, refreshCoords, show, fail, needApp, openScreen, openEvent, openExternal, directions, share, setStats, change]
+    [userId, myInterestIds, coords, refreshCoords, show, setToast, fail, needApp, openScreen, openEvent, openExternal, directions, share, setStats, change]
   );
 
   const goTab = (k: TabKey) => {
-    listY.current = eventY.current = null;
-    setParams({ tab: k });
+    navigate({ search: `?tab=${k}` });
     window.scrollTo({ top: 0 });
   };
   const openAlerts = () => {
@@ -256,18 +284,21 @@ export default function HomePage() {
     { label: "Recent", icon: "ph:heart-fill", n: stats.new_recent_count, go: () => openScreen("/waves") },
     { label: "Alerts", icon: "ph:bell-fill", n: stats.new_notifications, go: openAlerts },
   ];
+  const onMe = onProfile && profileId === userId;
+  const openMe = () => (onMe ? window.scrollTo({ top: 0, behavior: "smooth" }) : openProfile(userId, true));
   const nav = [
-    { label: "Home", icon: <Icon icon="ph:house-fill" width={24} />, on: true, go: () => goTab("nearby") },
-    { label: "Hot", icon: <span style={{ fontSize: 20, lineHeight: "24px" }}>🔥</span>, go: () => openScreen(HOT_URL) },
+    { label: "Home", icon: <Icon icon="ph:house-fill" width={24} />, on: !onMe, go: () => goTab("nearby") },
+    { label: "Mag", icon: <span style={{ fontSize: 20, lineHeight: "24px" }}>🔥</span>, go: () => openScreen(HOT_URL) },
     { label: "Chat", icon: <Icon icon="ph:chat-circle" width={24} />, go: chat },
     {
       label: "Profile",
       icon: (
-        <Box sx={{ width: 26, height: 26, borderRadius: "50%", overflow: "hidden", border: "2px solid #8A8A8A" }}>
+        <Box sx={{ width: 26, height: 26, borderRadius: "50%", overflow: "hidden", border: `2px solid ${onMe ? H.orange : "#8A8A8A"}` }}>
           <Photo src={user?.profile_image} alt="" />
         </Box>
       ),
-      go: () => openScreen("/profile"),
+      on: onMe,
+      go: openMe,
     },
   ];
   const gearItems = [
@@ -362,7 +393,7 @@ export default function HomePage() {
     </Box>
   );
   const panel = (k: TabKey, node: React.ReactNode) => (
-    <Box key={k} role="tabpanel" id={`home-panel-${k}`} aria-labelledby={`home-tab-${k}`} hidden={tab !== k || !!eventId}>
+    <Box key={k} role="tabpanel" id={`home-panel-${k}`} aria-labelledby={`home-tab-${k}`} hidden={tab !== k || !!eventId || !!profileId}>
       {visited.has(k) && (k === "rsvps" || coords ? node : locating ? finding : locationOff)}
     </Box>
   );
@@ -436,12 +467,12 @@ export default function HomePage() {
           </ButtonBase>
         </Box>
 
-        <Box sx={{ position: "relative", ml: { md: `${RAIL}px` }, pb: { xs: full ? 0 : 15, md: 8 } }}>
+        <Box sx={{ position: "relative", ml: { md: `${RAIL}px` }, pb: onProfile ? 0 : { xs: full ? 0 : 15, md: 8 } }}>
           {/* header */}
           <Box
             component="header"
             sx={{
-              display: { xs: full ? "none" : "block", md: "block" },
+              display: { xs: full || onProfile ? "none" : "block", md: "block" },
               position: { xs: "relative", md: "sticky" },
               top: 0,
               zIndex: 15,
@@ -450,35 +481,36 @@ export default function HomePage() {
               pb: 1.5,
               background: { md: scrolled ? "rgba(24,18,14,.92)" : "transparent" },
               backdropFilter: { md: scrolled ? "blur(18px)" : "none" },
-              borderBottom: { md: `1px solid ${scrolled ? H.line : "transparent"}` },
-              transition: "background .2s, border-color .2s",
+              borderBottom: { md: `1px solid ${H.line}` },
+              transition: "background .2s",
             }}
           >
             <Box sx={{ maxWidth: 1240, mx: "auto", display: "flex", alignItems: "center", gap: { xs: 1, md: 3 } }}>
-              {/* the whole photo, gear included, opens Settings / Log out */}
-              <ButtonBase
-                aria-label="Settings and log out"
-                aria-haspopup="menu"
-                onClick={(e) => setGearAnchor(e.currentTarget)}
-                sx={{ position: "relative", flexShrink: 0, width: 54, height: 54, boxSizing: "border-box", borderRadius: "50%", p: "4px", border: `2.5px solid ${H.orange}`, "&:hover .gear": { color: H.orange }, "&:focus-visible": { outline: "2px solid #fff" } }}
-              >
-                <Photo src={user?.profile_image} alt="" sx={{ borderRadius: "50%" }} />
-                <Box
-                  className="gear"
-                  sx={{ position: "absolute", right: -7.5, bottom: -5.5, width: 25, height: 25, boxSizing: "border-box", borderRadius: "50%", display: "grid", placeItems: "center", background: "#3A302A", border: `2px solid ${H.bg}`, color: "#D5D5D5" }}
+              {/* the photo opens my profile, the gear opens Settings / Log out */}
+              <Box sx={{ position: "relative", flexShrink: 0, width: 54, height: 54 }}>
+                <ButtonBase
+                  aria-label="My profile"
+                  onClick={openMe}
+                  sx={{ width: 1, height: 1, boxSizing: "border-box", borderRadius: "50%", p: "4px", border: `2.5px solid ${H.orange}`, "&:hover": { filter: "brightness(1.08)" }, "&:focus-visible": { outline: "2px solid #fff" } }}
+                >
+                  <Photo src={user?.profile_image} alt="" sx={{ borderRadius: "50%" }} />
+                </ButtonBase>
+                <ButtonBase
+                  aria-label="Settings and log out"
+                  aria-haspopup="menu"
+                  onClick={(e) => setGearAnchor(e.currentTarget)}
+                  sx={{ position: "absolute", right: -5, bottom: -3, width: 25, height: 25, boxSizing: "border-box", borderRadius: "50%", background: "#3A302A", border: `2px solid ${H.bg}`, color: "#D5D5D5", "&::after": { content: '""', position: "absolute", inset: "-3px -9px -9px -3px" }, "&:hover": { color: H.orange }, "&:focus-visible": { outline: "2px solid #fff" } }}
                 >
                   <Icon icon="ph:gear-fill" width={14} />
-                </Box>
-              </ButtonBase>
+                </ButtonBase>
+              </Box>
               <ButtonBase
                 onClick={() => setInviteOpen(true)}
                 sx={{ height: 34, px: 1.5, gap: 0.75, borderRadius: 999, background: H.chip, border: `1px solid ${H.chipLine}`, color: "#fff", fontFamily: H.font, fontWeight: 700, fontSize: 13, "&:hover": { borderColor: H.orange }, "@media (max-width:379px)": { "& span": { display: "none" } } }}
               >
                 <span>Invite</span> <Icon icon="ph:share-fat-fill" width={15} />
               </ButtonBase>
-              <Box sx={{ flex: 1, display: "flex", justifyContent: "center" }}>
-                <Box sx={{ display: { xs: "none", lg: "block" }, width: "100%", maxWidth: 460 }}>{segmented}</Box>
-              </Box>
+              <Box sx={{ flex: 1 }} />
               <Box sx={{ display: "flex", gap: { xs: 1, sm: 1.25 }, "@media (max-width:349px)": { gap: "5px", "& button": { fontSize: 10 }, "& .sq": { width: 37, height: 37 } } }}>
                 {actions.map((a) => (
                   <ButtonBase
@@ -501,11 +533,17 @@ export default function HomePage() {
               </Box>
             </Box>
           </Box>
-          <Box sx={{ display: { xs: full ? "none" : "block", md: "block", lg: "none" }, position: "sticky", top: { xs: 0, md: 98 }, zIndex: 14, px: { xs: 2, sm: 3 }, py: 1 }}>
-            {segmented}
+          {profiles.map((id) => (
+            <div key={id} hidden={!onProfile || id !== profileId}>
+              <ProfileView id={id} active={onProfile && id === profileId} onBack={linkState?.root || (id === userId && !linkState?.fromHome) ? undefined : back} rail={RAIL} />
+            </div>
+          ))}
+          {/* tabs: their own row under the header, not on events and profiles. Phones keep them on top while scrolling; wide screens scroll them away */}
+          <Box sx={{ display: onProfile || eventId ? "none" : "block", position: { xs: "sticky", md: "relative" }, top: 0, zIndex: 14, px: { xs: 2, sm: 3, lg: 5 }, py: 1, pt: { md: 2 } }}>
+            <Box sx={{ maxWidth: 1240, mx: "auto" }}>{segmented}</Box>
           </Box>
 
-          <Box component="main" sx={{ boxSizing: "content-box", maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, lg: 5 }, pt: { xs: full ? "calc(8px + env(safe-area-inset-top))" : 1, md: 1, lg: 3 } }}>
+          <Box component="main" sx={{ display: onProfile ? "none" : "block", boxSizing: "content-box", maxWidth: 1240, mx: "auto", px: { xs: 2, sm: 3, lg: 5 }, pt: { xs: full ? "calc(8px + env(safe-area-inset-top))" : 1, md: 1, lg: 3 } }}>
             {!!eventId && !inside && (
               <HomeBackButton
                 onClick={back}
@@ -524,11 +562,13 @@ export default function HomePage() {
             )}
             {inside === "tickets" && <PublicEventTicketsPage key={eventId} homeEventId={eventId} onBack={back} />}
             {!!galleryId && <GalleryDetailPage key={galleryId} home={{ eventId, galleryId }} onBack={back} />}
-            {panel("nearby", <NearbyTab active={tab === "nearby" && !eventId} />)}
-            {panel("events", <EventsTab active={tab === "events" && !eventId} />)}
-            {panel("rsvps", <RsvpsTab active={tab === "rsvps" && !eventId} />)}
+            {panel("nearby", <NearbyTab active={tab === "nearby" && !eventId && !profileId} />)}
+            {panel("events", <EventsTab active={tab === "events" && !eventId && !profileId} />)}
+            {panel("rsvps", <RsvpsTab active={tab === "rsvps" && !eventId && !profileId} />)}
           </Box>
         </Box>
+
+        <PlayerBar sx={{ left: { xs: 0, md: RAIL }, bottom: { xs: full ? 0 : "calc(64px + env(safe-area-inset-bottom))", md: 0 } }} />
 
         {/* phones: tab bar, same as the app */}
         <Box

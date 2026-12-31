@@ -9,12 +9,12 @@ export interface DialogOptions {
   cancel?: string;
   onConfirm?: () => void;
 }
-/** An RSVP made or cancelled on one tab, so the other tab can follow. */
+/** An RSVP made or cancelled in one place, so the tabs can follow. */
 export interface RsvpChange {
   id: number | string;
   external: boolean;
   saved: boolean;
-  from: "events" | "rsvps";
+  from: "events" | "rsvps" | "profile";
 }
 export interface WhosGoing {
   id?: number;
@@ -30,11 +30,13 @@ export interface HomeContextValue {
   /** asks the browser again; null when location is off */
   refreshCoords: () => Promise<Coords | null>;
   show: (o: DialogOptions) => void;
+  /** short message at the bottom of the screen */
+  toast: (text: string) => void;
   /** error popup, or "session expired" → log out */
   fail: (e: unknown, title?: string) => void;
   /** features that only live in the app (chat, mixer, …) */
   needApp: (text: string, eventId?: number) => void;
-  /** a page outside Home; shows "Coming soon" while those are not ready */
+  /** a member's profile opens inside Home; every other page shows "Coming soon" while those are not ready */
   openScreen: (to: string) => void;
   /** our own event: its details, shown inside Home */
   openEvent: (id: number | undefined) => void;

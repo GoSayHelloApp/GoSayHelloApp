@@ -119,7 +119,7 @@ export default function EventsTab({ active }: { active: boolean }) {
     );
   }, []);
   useEffect(() => {
-    if (change?.from === "rsvps") patch(change.id, change.external, change.saved);
+    if (change && change.from !== "events") patch(change.id, change.external, change.saved);
   }, [change, patch]);
 
   /* ------------------------------------------------------------ searching */

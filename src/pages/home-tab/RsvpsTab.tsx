@@ -69,7 +69,7 @@ export default function RsvpsTab({ active }: { active: boolean }) {
   const stale = useRef(false);
   const seen = useRef(change); // made before this tab first opened: the first load already has it
   useEffect(() => {
-    if (change?.from === "events" && change !== seen.current) stale.current = true;
+    if (change && change.from !== "rsvps" && change !== seen.current) stale.current = true;
   }, [change]);
   useEffect(() => {
     if (!active || !stale.current) return;
